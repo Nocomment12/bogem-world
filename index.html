@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>노코멘트 보겜 월드</title>
+<meta name="description" content="답답해서 내가 직접 만든 보드게임 온라인 노코멘트 보겜 월드. 링크 하나로 친구랑 바로 하는 보드게임.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="./config.js"></script>
+<style>
+/* VOICE game night with friends: playful, proud, a little cheeky
+   IDEA the felt-topped game table where every game box we made sits ready to open
+   PICTURE a row of drawn game boxes with their own cover art standing on green felt, plus an empty slot for the next one
+   COLOUR felt green #1d5640 ground, white box faces, ink #101412, sunflower #ffd23f for play buttons
+   TYPE Black Han Sans display + Noto Sans KR text
+   LAYOUT title across the top, the shelf of boxes beneath; then how to play together and the update log in two columns; phone stacks */
+:root{color-scheme:light;--felt:#1d5640;--felt2:#174634;--ink:#101412;--paper:#ffffff;--sun:#ffd23f;--mute:#5c6660;--line:#dfe5e1}
+:root[data-theme=dark],:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--felt);color:#fff}
+body{font:16px/1.55 'Noto Sans KR',system-ui,sans-serif;overflow-x:clip;background-image:radial-gradient(#ffffff0d 1px,transparent 1.4px);background-size:6px 6px}
+h1,h2,h3{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:400;line-height:1.05;letter-spacing:-.01em;margin:0}
+p{margin:0}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(28px,5vw,56px) max(4vw,16px)}
+.title h1{display:grid;gap:6px}
+.title .small{font-size:clamp(20px,3vw,32px);color:#cfe3d8}
+.title .big{font-size:clamp(52px,10vw,120px);color:#fff;text-shadow:0 4px 0 #0b2a1e}
+.title p{margin-top:16px;font-size:17px;color:#d7e7df;max-width:40em}
+.status[hidden]{display:none}
+.status{display:inline-block;margin-top:14px;font-size:14px;background:#0b2a1e;border-radius:999px;padding:6px 14px;color:#ffe58a}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:26px;margin-top:clamp(28px,4vw,44px);align-items:stretch}
+.game{background:var(--paper);color:var(--ink);border-radius:18px;overflow:hidden;display:grid;grid-template-rows:auto 1fr;box-shadow:0 10px 0 #0b2a1e,0 18px 40px #00000033}
+.box{aspect-ratio:16/10;position:relative;display:block}
+.box svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.info{padding:20px 22px 22px;display:grid;gap:10px;align-content:start}
+.info h2{font-size:30px}
+.from{font-size:14px;color:var(--mute)}
+.desc{font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;background:#eef3f0;border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border-radius:12px;font-weight:700;font-size:16px;text-decoration:none;border:2px solid var(--ink);color:var(--ink);background:#fff;white-space:nowrap}
+.btn.play{background:var(--sun);border-color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+.btn:hover{transform:translateY(-1px)}
+.slot{border:3px dashed #ffffff55;border-radius:18px;display:grid;place-items:center;text-align:center;padding:28px;color:#cfe3d8;min-height:320px}
+.slot b{display:block;font-family:'Black Han Sans',sans-serif;font-weight:400;font-size:30px;color:#fff;margin-bottom:6px}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;margin-top:clamp(36px,5vw,56px)}
+.panel{background:var(--felt2);border:1px solid #ffffff1f;border-radius:18px;padding:24px}
+.panel h3{font-size:26px;margin-bottom:14px}
+.how{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:s}
+.how li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start;font-size:15px;color:#d7e7df}
+.how li::before{counter-increment:s;content:counter(s);width:40px;height:40px;border-radius:50%;background:var(--sun);color:var(--ink);display:grid;place-items:center;font-family:'Black Han Sans',sans-serif;font-size:20px}
+.how b{display:block;color:#fff;font-size:17px}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.log li{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:12px;font-size:15px;color:#d7e7df}
+.log time{color:#ffe58a;font-variant-numeric:tabular-nums;white-space:nowrap}
+footer{margin-top:40px;font-size:14px;color:#b9d2c6}
+@media(max-width:820px){.lower{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.btn:hover{transform:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+ <header class="title">
+  <h1><span class="small">답답해서 내가 직접 만든 보드게임 온라인</span><span class="big">노코멘트 보겜 월드</span></h1>
+  <p>방 만들고 초대 링크만 보내면 끝. 가입도 설치도 없이 친구랑 각자 폰으로 바로 해요.</p>
+  <span class="status" id="status" hidden>게임 서버 준비 중이에요. 곧 열려요.</span>
+ </header>
+ <section class="shelf" id="shelf" aria-label="게임 목록"></section>
+ <div class="lower">
+  <section class="panel"><h3>같이 하는 법</h3>
+   <ol class="how">
+    <li><span><b>게임 고르기</b>위 진열대에서 하고 싶은 게임의 ‘온라인으로 하기’를 누르세요.</span></li>
+    <li><span><b>방 만들기</b>닉네임을 쓰고 새 방을 만들면 5자리 방 코드가 생겨요.</span></li>
+    <li><span><b>초대 링크 보내기</b>대기실의 ‘초대 링크 복사’를 카톡에 붙여 넣으면, 친구는 닉네임만 쓰고 들어와요.</span></li>
+   </ol>
+  </section>
+  <section class="panel"><h3>업데이트 기록</h3><ol class="log" id="log"></ol></section>
+ </div>
+ <footer>친구끼리 놀려고 만든 비공식 팬메이드 사이트예요. 원작 게임·방송사와는 관계없어요.</footer>
+</main>
+<script>
+{
+const COVER={
+ hidden:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1215"/><stop offset="1" stop-color="#0b0809"/></linearGradient></defs><rect width="320" height="200" fill="url(#hg)"/><g opacity=".25" fill="#e3122d">${Array.from({length:12},(_,i)=>`<rect x="${14+i*25}" y="${150-((i*37)%60)}" width="14" height="${50+((i*37)%60)}" rx="2"/>`).join('')}</g><circle cx="160" cy="88" r="52" fill="#e3122d"/><rect x="104" y="80" width="112" height="16" rx="8" fill="#0b0809"/><circle cx="160" cy="88" r="11" fill="#f2ece4"/><text x="160" y="176" text-anchor="middle" font-family="Black Han Sans,sans-serif" font-size="30" fill="#f2ece4">95.00%</text></svg>`,
+ hotel:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="320" height="200" fill="#dfe4ea"/>${Array.from({length:6},(_,r)=>Array.from({length:10},(_,c)=>{const t=(r*10+c),col=['#fff','#fff','#2c2f36','#1f9d55','#2f5fd0','#c3185a','#fff','#e8b10e','#fff','#7442c8'][(t*7+r)%10];return `<rect x="${14+c*30}" y="${12+r*30}" width="26" height="26" rx="4" fill="${col}"/>`}).join('')).join('')}<g fill="#ffffff66">${Array.from({length:40},(_,i)=>`<rect x="${20+(i%10)*30}" y="${18+Math.floor(i/10)*60}" width="3" height="3"/>`).join('')}</g><circle cx="133" cy="85" r="11" fill="#fff"/><text x="133" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#2f5fd0" font-family="Noto Sans KR,sans-serif">사</text></svg>`
+};
+const GAMES=[
+ {id:'hidden',name:'히든 워드',from:'데블스 플랜 3 메인 매치 룰',desc:'내 단어는 숨기고 남의 단어는 맞힌다. 힌트 명사와 정답 사이의 유사도를 AI가 계산해 공개해요. 95% 이상 강한 힌트가 나오면 바로 정답 공개 승부.',tags:['2~8명','AI 심판','라운드 2개'],links:[['온라인으로 하기','hidden-word/',1],['한 화면으로 하기','hidden-word/party.html',0]]},
+ {id:'hotel',name:'호텔 체인 M&A',from:'어콰이어 규칙',desc:'건물 타일로 호텔 체인을 세우고 키우고 합병시켜요. 1·2대 주주 보너스와 주식 매매로 끝에 돈이 가장 많은 사람이 승리. 돈과 주식은 서로 비공개.',tags:['2~6명','전략','60~90분'],links:[['온라인으로 하기','hotel-ma/',1]]}
+];
+const LOG=[
+ ['2026-11-30','보겜 월드 오픈: 히든 워드(온라인·한 화면), 호텔 체인 M&A']
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('shelf').innerHTML=GAMES.map(g=>`<article class="game"><a class="box" href="${g.links[0][1]}" aria-label="${esc(g.name)} 열기">${COVER[g.id]||''}</a>
+ <div class="info"><h2>${esc(g.name)}</h2><p class="from">${esc(g.from)}</p><p class="desc">${esc(g.desc)}</p>
+ <div class="tags">${g.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+ <div class="btns">${g.links.map(([t,h,p])=>`<a class="btn ${p?'play':''}" href="${h}">${esc(t)}</a>`).join('')}</div></div></article>`).join('')
+ +`<div class="slot"><div><b>다음 게임 자리</b>답답해서 또 만드는 중</div></div>`;
+document.getElementById('log').innerHTML=LOG.map(([d,t])=>`<li><time datetime="${d}">${d.replace(/-/g,'.')}</time><span>${esc(t)}</span></li>`).join('');
+const cfg=window.BOGEM_CONFIG||{};
+if(!cfg.firebase) document.getElementById('status').hidden=false;
+}
+</script>
+</body>
+</html>
