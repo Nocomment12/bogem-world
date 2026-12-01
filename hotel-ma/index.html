@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="../config.js"></script>
+<script src="../lib/chat.js"></script>
 <script type="module" src="../lib/bogem.js"></script>
 <style>
 /* VOICE everyday game night: a property tycoon's table, crisp and readable
@@ -334,9 +335,10 @@ function subscribe(c){
     render();
   },e=>{clearTimeout(loadTimer);dbErr(e);render()});
   pUnsub=db.collection('hotel/'+c+'/players').onSnapshot(q=>{const o={};q.docs.forEach(d=>{o[d.id]=d.data()});PL=o;render()},e=>{dbErr(e);render()});
+  if(window.BogemChat)BogemChat.mount({db,base:'hotel/'+c,me,theme:'light'});
   render();
 }
-function unsub(){if(gUnsub)gUnsub();if(pUnsub)pUnsub();gUnsub=pUnsub=null;clearTimeout(loadTimer)}
+function unsub(){if(window.BogemChat)BogemChat.unmount();if(gUnsub)gUnsub();if(pUnsub)pUnsub();gUnsub=pUnsub=null;clearTimeout(loadTimer)}
 function leave(){if(code&&G&&G.phase==='lobby'&&PL[me.id]&&!isHost())pref(me.id).delete().catch(()=>{});unsub();code=null;G=null;PL={};LS.del('acq.code');msg='';render()}
 function takeName(){const v=String(($('#nameIn')||{}).value||me.name||'').trim().slice(0,10);if(!v){msg='닉네임을 먼저 입력하세요.';render();return false}me.name=v;LS.set('acq.name',v);return true}
 async function joinDoc(c){const r=db.doc('hotel/'+c+'/players/'+me.id),s=await r.get();if(s.exists)await r.update({name:me.name});else await r.set({name:me.name,joined:Date.now()})}

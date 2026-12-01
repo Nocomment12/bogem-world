@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <script src="../config.js"></script>
+<script src="../lib/chat.js"></script>
 <script type="module" src="../lib/bogem.js"></script>
 <style>
 /* VOICE occasion: a game-show studio at night, tense and clean
@@ -319,9 +320,10 @@ function subscribe(c){
     react();render();
   },e=>{clearTimeout(loadTimer);dbErr(e);render()});
   pUnsub=db.collection('hiddenword/'+c+'/players').onSnapshot(q=>{const o={};q.docs.forEach(d=>{o[d.id]=d.data()});PL=o;react();render()},e=>{dbErr(e);render()});
+  if(window.BogemChat)BogemChat.mount({db,base:'hiddenword/'+c,me,theme:'dark'});
   render();
 }
-function unsub(){if(gUnsub)gUnsub();if(pUnsub)pUnsub();gUnsub=pUnsub=null;clearTimeout(loadTimer)}
+function unsub(){if(window.BogemChat)BogemChat.unmount();if(gUnsub)gUnsub();if(pUnsub)pUnsub();gUnsub=pUnsub=null;clearTimeout(loadTimer)}
 function leave(){
   if(code&&G&&G.phase==='lobby'&&PL[me.id]&&!isHost()) pref(me.id).delete().catch(()=>{});
   unsub();code=null;G=null;PL={};LS.del('hwo.code');pickSel=null;customOpen=false;msg='';render();

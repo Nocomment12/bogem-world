@@ -9,6 +9,7 @@
 | `index.html` | 보겜 월드 첫 화면 (게임 진열대, 업데이트 기록) |
 | `config.js` | 공통 설정: Firebase 설정값, reCAPTCHA 사이트 키, Gemini 모델 |
 | `lib/bogem.js` | 공통 연결 모듈: Firestore(방 데이터) + Gemini(AI) + App Check |
+| `lib/chat.js` | 공통 방 채팅 (각자 플레이어 문서에 최근 30개 저장) |
 | `hidden-word/` | 히든 워드 온라인, `party.html`은 한 화면 파티 모드 |
 | `hotel-ma/` | 호텔 체인 M&A (어콰이어 규칙) |
 
