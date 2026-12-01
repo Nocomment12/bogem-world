@@ -13,7 +13,7 @@ window.BOGEM_CONFIG = {
   },
 
   // App Check용 Fraud Defense(reCAPTCHA Enterprise) 점수 기반 웹 키. AI(히든 워드 유사도)를 쓰려면 필요해요.
-  recaptchaSiteKey: "",
+  recaptchaSiteKey: "6LeuIDsuAAAAAECJq4gPGRmW-vGeQt8oQjOYJgYP",
 
   // 히든 워드 유사도를 계산할 Gemini 모델. 앞에서부터 차례로 시도해요.
   aiModels: ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash", "gemini-2.5-flash"]
