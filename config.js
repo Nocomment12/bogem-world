@@ -3,7 +3,14 @@
 window.BOGEM_CONFIG = {
   // Firebase 웹 앱 설정값 (firebaseConfig). 비밀번호가 아니라 원래 공개되는 값이에요.
   // 예: { apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." }
-  firebase: null,
+  firebase: {
+    apiKey: "AIzaSyB6XPoB0rzRtRbOZlyZFc0jloIEtpa8C_c",
+    authDomain: "bogem-world.firebaseapp.com",
+    projectId: "bogem-world",
+    storageBucket: "bogem-world.firebasestorage.app",
+    messagingSenderId: "127036298029",
+    appId: "1:127036298029:web:ad8d37b5600986a78fb9a4"
+  },
 
   // App Check용 reCAPTCHA v3 사이트 키. AI(히든 워드 유사도)를 쓰려면 필요해요.
   recaptchaSiteKey: "",
