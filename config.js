@@ -12,7 +12,7 @@ window.BOGEM_CONFIG = {
     appId: "1:127036298029:web:ad8d37b5600986a78fb9a4"
   },
 
-  // App Check용 reCAPTCHA v3 사이트 키. AI(히든 워드 유사도)를 쓰려면 필요해요.
+  // App Check용 Fraud Defense(reCAPTCHA Enterprise) 점수 기반 웹 키. AI(히든 워드 유사도)를 쓰려면 필요해요.
   recaptchaSiteKey: "",
 
   // 히든 워드 유사도를 계산할 Gemini 모델. 앞에서부터 차례로 시도해요.
