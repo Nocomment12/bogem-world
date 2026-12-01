@@ -24,7 +24,8 @@ service cloud.firestore {
     match /{game}/{code} {
       allow read, write: if game.matches('^[a-z-]{2,20}$') && code.matches('^[A-Z0-9]{5}$');
       match /players/{pid} {
-        allow read, write: if pid.matches('^p[a-z0-9]{10}$');
+        allow list: if game.matches('^[a-z-]{2,20}$') && code.matches('^[A-Z0-9]{5}$');
+        allow get, write: if pid.matches('^p[a-z0-9]{10}$');
       }
     }
   }
