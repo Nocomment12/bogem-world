@@ -13,8 +13,9 @@
 | `hidden-word/` | 히든 워드 온라인, `party.html`은 한 화면 파티 모드 |
 | `hotel-ma/` | 호텔 체인 M&A (어콰이어 규칙) |
 | `tiki/` | 티키 타워 (티키토플 규칙) |
+| `one-more/` | 한 번만 더 (캔트스탑 규칙) |
 
-게임마다 Firestore 컬렉션을 따로 써요 (`hiddenword`, `hotel`, `tiki`). 새 게임은 새 폴더 + 새 컬렉션 이름 + `index.html`의 `GAMES` 목록에 한 줄 추가.
+게임마다 Firestore 컬렉션을 따로 써요 (`hiddenword`, `hotel`, `tiki`, `onemore`). 새 게임은 새 폴더 + 새 컬렉션 이름 + `index.html`의 `GAMES` 목록에 한 줄 추가.
 
 ## Firestore 보안 규칙
 
