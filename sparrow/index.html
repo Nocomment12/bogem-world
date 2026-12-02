@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>참새와 용</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Song+Myung&family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="../config.js"></script>
+<script src="../lib/chat.js"></script>
+<script type="module" src="../lib/bogem.js"></script>
+<style>
+/* VOICE late-night tea-house card table: confident, loud at the right moments ("티츄!", "폭탄!"), quiet otherwise
+   IDEA a jade-felt table for four, partners facing each other, a lacquer-red call when someone bets on going out first
+   PICTURE dark jade room, a felt table with three seats around and my hand fanned along the bottom, ivory cards with four suit marks
+   COLOUR night jade #0f1f1b ground, felt #12493f, panels #172b26, ivory cards #fffaf0, gold #e8b54a highlights, lacquer red #d23a2f for calls and bombs; team A jade #3ecf8e, team B coral #ff8a5b
+   TYPE Song Myung display + Black Han Sans card ranks + Noto Sans KR text
+   LAYOUT laptop: table left (seats around trick, my hand bottom), score + info + log right; phone: three seats in a row, trick, my hand in two rows, controls, then score and log */
+:root{color-scheme:dark;--bg:#0f1f1b;--felt:#12493f;--paper:#172b26;--paper2:#12231f;--ink:#f3efe4;--mute:#a9b8b0;--line:#2a443d;--gold:#e8b54a;--red:#d23a2f;--ta:#3ecf8e;--tb:#ff8a5b;--ivory:#fffaf0;--cg:#1f8a4c;--ck:#1d1d1f;--cb:#2463c9;--cr:#c8322b}
+:root[data-theme=dark],:root[data-theme=light]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 'Noto Sans KR',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Song Myung','Noto Sans KR',serif;font-weight:400;letter-spacing:0;line-height:1.15;margin:0}
+p{margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.top{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:10px max(3vw,14px);background:#0a1512;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-family:'Song Myung',serif;font-size:26px;margin-right:auto;line-height:1}
+.brand svg{width:30px;height:30px;flex:none}
+.pill{font-size:13px;border:1px solid #ffffff38;border-radius:999px;padding:4px 10px;white-space:nowrap;color:var(--ink);text-decoration:none}
+.pill.b{background:var(--gold);border-color:var(--gold);color:#1a1200;font-weight:700}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(3vw,14px) 100px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px}
+.panel h2{font-size:24px;margin-bottom:10px}
+.lbl{display:block;font-size:13px;color:var(--mute)}
+.hint{font-size:14px;color:var(--mute)}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #4a6a60;background:#20403a;font-weight:700;font-size:15px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:#28504a}
+.btn.primary{background:var(--gold);border-color:var(--gold);color:#1a1200;box-shadow:0 3px 0 #9c7420}
+.btn.primary:hover:not(:disabled){background:#f2c565}
+.btn.call{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 3px 0 #7d1d16}
+.btn.big{min-height:54px;width:100%;font-size:17px}
+.btn.ghost{background:transparent;font-weight:500}
+.btn.sm{min-height:36px;font-size:13px;padding:0 12px}
+.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+input,select{font:16px 'Noto Sans KR',sans-serif;min-height:44px;background:#0d1a17;border:1px solid #3f5d55;color:var(--ink);border-radius:12px;padding:0 12px;width:100%}
+input:focus,select:focus{border-color:var(--gold);outline:none}
+.msg{margin-top:10px;font-size:14px;color:#ffd7d1;background:#4a1a16;border:1px solid #8a2f27;border-radius:10px;padding:8px 12px}
+.wait{background:var(--paper2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
+.ta{--t:var(--ta)}.tb{--t:var(--tb)}
+.tdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--t);flex:none}
+/* home */
+.hero{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:10px 32px;align-items:end;margin-bottom:22px}
+.hero h1{font-size:clamp(54px,9vw,100px);line-height:.95}
+.hero h1 em{font-style:normal;color:var(--red)}
+.hero .from{display:block;font-family:'Noto Sans KR',sans-serif;font-size:15px;color:var(--mute);margin-top:10px}
+.lede{font-size:17px;color:#d8e2dc;max-width:38em}
+.route{list-style:none;margin:0 0 22px;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.route li{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--mute)}
+.route b{display:block;font-family:'Song Myung',serif;font-weight:400;color:var(--ink);font-size:20px;margin-bottom:2px}
+.homegrid,.lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:start}
+.fl{display:block;font-size:13px;color:var(--mute);margin:4px 0 12px}
+.fl input,.fl select{margin-top:4px}
+.or{margin:18px 0 8px;font-size:13px;color:var(--mute)}
+.joinf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#codeIn{text-transform:uppercase;letter-spacing:.15em}
+.code{font-family:'Black Han Sans',sans-serif;font-size:clamp(56px,9vw,92px);letter-spacing:.08em;line-height:1;margin:6px 0 14px;color:var(--gold)}
+.specials{display:grid;gap:10px}
+.specials li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;font-size:14px;color:var(--mute)}
+.specials b{display:block;color:var(--ink);font-size:15px}
+.specials ul,.specials{list-style:none;margin:0;padding:0}
+.seats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0 14px}
+.seat{border:2px solid var(--t);border-radius:14px;padding:10px 12px;display:grid;gap:6px;background:var(--paper2)}
+.seat .who{font-weight:700;display:flex;align-items:center;gap:8px;min-height:28px}
+.seat .who.empty{color:var(--mute);font-weight:500}
+.tag{font-size:12px;font-weight:700;color:#1a1200;background:var(--mute);border-radius:5px;padding:1px 6px}
+.tag.b{background:var(--gold)}
+.watchers{font-size:14px;color:var(--mute)}
+/* cards */
+.cd{position:relative;width:var(--cw,54px);height:var(--chh,78px);border-radius:9px;background:var(--ivory);border:1px solid #d8cdb5;color:var(--sc,#222);display:inline-grid;grid-template-rows:auto 1fr;justify-items:start;padding:3px 5px;box-shadow:0 2px 0 #0006;flex:none;cursor:default;text-align:left;transition:transform .12s}
+.cd .rk{font-family:'Black Han Sans',sans-serif;font-size:calc(var(--cw,54px)*.42);line-height:1}
+.cd .sg{position:absolute;right:4px;bottom:4px;width:44%;height:auto}
+.cd.sp .rk{font-family:'Noto Sans KR',sans-serif;font-weight:700;font-size:calc(var(--cw,54px)*.24);line-height:1.1}
+.cd.sp .sg{width:62%;right:50%;transform:translateX(50%);bottom:5px}
+.cd.g{--sc:var(--cg)}.cd.k{--sc:var(--ck)}.cd.b{--sc:var(--cb)}.cd.r{--sc:var(--cr)}
+.cd.M{--sc:#a8741a}.cd.D{--sc:#6b4a2f}.cd.P{--sc:#d0541f}.cd.R{--sc:#b3261e}
+button.cd{cursor:pointer}
+button.cd:hover{transform:translateY(-3px)}
+.cd.sel{transform:translateY(-12px);box-shadow:0 0 0 3px var(--gold),0 6px 0 #0006}
+.cd.new::after{content:'받음';position:absolute;top:-9px;left:50%;transform:translateX(-50%);font:700 10px 'Noto Sans KR',sans-serif;background:var(--gold);color:#1a1200;border-radius:999px;padding:0 6px;white-space:nowrap}
+.cd.csm{--cw:38px;--chh:54px;border-radius:7px;padding:2px 3px}
+.cd.cmd{--cw:46px;--chh:66px}
+.back{display:inline-block;width:14px;height:20px;border-radius:3px;background:repeating-linear-gradient(45deg,#7d1d16 0 3px,#a32a20 3px 6px);border:1px solid #f3efe455;vertical-align:middle}
+/* table */
+.game{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.table{background:radial-gradient(ellipse at center,#175a4e,#0f3d35 70%);border:1px solid #2f5e55;border-radius:24px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);grid-template-areas:". top ." "left mid right";gap:12px;align-items:center}
+.s-top{grid-area:top}.s-left{grid-area:left}.s-right{grid-area:right}.mid{grid-area:mid}
+.pl{background:#0b1f1bcc;border:2px solid var(--line);border-radius:14px;padding:8px 10px;display:grid;gap:4px;font-size:14px}
+.pl .nm{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px}
+.pl .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .st{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;color:var(--mute);font-size:13px}
+.pl.turn{border-color:var(--gold);box-shadow:0 0 0 3px #e8b54a40}
+.pl.out{opacity:.65}
+.badge{font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.badge.t1{background:var(--red);color:#fff}.badge.t2{background:#ffd23f;color:#3a0a06;box-shadow:inset 0 0 0 2px var(--red)}
+.badge.pass{background:#ffffff1f;color:var(--ink)}
+.badge.go{background:var(--gold);color:#1a1200}
+.badge.out{background:#ffffff26;color:var(--ink)}
+.mid{min-height:170px;border:1px dashed #ffffff30;border-radius:16px;padding:10px;display:grid;align-content:center;justify-items:center;gap:8px;text-align:center}
+.trick{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.mid .by{font-size:14px;color:#d8e2dc}
+.mid .by b{color:#fff}
+.mid .hist{font-size:12px;color:var(--mute)}
+.mid .done{font-size:14px;font-weight:700;color:var(--gold)}
+.wish{display:inline-flex;align-items:center;gap:6px;background:#a8741a;color:#fff;border-radius:999px;padding:2px 12px;font-size:14px;font-weight:700}
+.me{margin-top:14px;background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:14px;display:grid;gap:12px}
+.me.turn{border-color:var(--gold);box-shadow:0 0 0 4px #e8b54a30}
+.mehead{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.mehead h2{font-size:24px;margin-right:auto}
+.hand{display:flex;flex-wrap:wrap;gap:6px;padding-top:12px;min-height:90px}
+.combo{font-size:15px;font-weight:700;min-height:22px}
+.combo.bad{color:#ffb4a8}
+.combo.good{color:var(--gold)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts .btn{flex:1 1 120px}
+.wishes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.wishes .btn{min-height:34px;padding:0 10px;font-size:14px;flex:none}
+.wishes .btn.on{background:#a8741a;border-color:#a8741a;color:#fff}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slot{border:2px dashed #ffffff40;border-radius:12px;padding:8px;display:grid;justify-items:center;gap:6px;min-height:118px;background:transparent;cursor:pointer;text-align:center;font-size:13px;color:var(--mute)}
+.slot.on{border-style:solid;border-color:var(--gold);color:var(--ink)}
+.slot b{color:var(--ink);font-size:14px}
+.recv{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--mute)}
+.recv span{display:inline-flex;align-items:center;gap:6px}
+.side{display:grid;gap:14px}
+.score{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.sc{border-radius:12px;padding:10px 12px;background:var(--paper2);border-top:4px solid var(--t)}
+.sc b{display:block;font-family:'Black Han Sans',sans-serif;font-weight:400;font-size:32px;line-height:1.1}
+.sc span{font-size:13px;color:var(--mute)}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:260px;overflow:auto;font-size:14px}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.modal{position:fixed;inset:0;z-index:60;background:#000a;display:grid;place-items:center;padding:20px}
+.modal .panel{max-width:420px;width:100%;display:grid;gap:12px;border-color:var(--gold)}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.res .sc ul{list-style:none;margin:6px 0 0;padding:0;font-size:13px;color:var(--mute);display:grid;gap:2px}
+@media(max-width:980px){.game{grid-template-columns:minmax(0,1fr)}.homegrid,.lobby,.hero{grid-template-columns:minmax(0,1fr)}.route{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:600px){
+ .wrap{padding-top:12px}.bk{display:none}.brand{font-size:22px}
+ .route{grid-template-columns:minmax(0,1fr)}
+ main.home{display:flex;flex-direction:column;gap:18px}main.home .hero,main.home .route{margin:0}main.home .route{order:3}
+ .table{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"left top right" "mid mid mid";padding:8px;gap:8px;border-radius:18px}
+ .pl{padding:6px 7px;font-size:12px}.pl .nm{font-size:13px}.pl .st{font-size:12px;gap:3px 6px}
+ .mid{min-height:120px;padding:8px}
+ .cd{--cw:44px;--chh:64px}.cd.cmd{--cw:40px;--chh:58px}.cd.csm{--cw:32px;--chh:46px}
+ .hand{gap:4px}
+ .me{padding:10px;gap:10px}.mehead h2{font-size:21px}
+ .slot{min-height:100px;padding:6px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+{
+/* ---------- rules engine (pure; mutates the game object it is given) ---------- */
+const SUITS=['g','k','b','r'];
+const SUITNAME={g:'옥',k:'칼',b:'탑',r:'별'};
+const isNat=id=>/^[gkbr]\d+$/.test(id);
+const rankOf=id=>id==='M'?1:id==='D'?0:id==='R'?15:id==='P'?-1:+id.slice(1);
+const RN=r=>r===1?'참새':r===15?'용':r===11?'J':r===12?'Q':r===13?'K':r===14?'A':String(r);
+const CPTS=id=>id==='R'?25:id==='P'?-25:!isNat(id)?0:rankOf(id)===5?5:(rankOf(id)===10||rankOf(id)===13)?10:0;
+const sortKey=id=>id==='D'?0:id==='M'?1:id==='P'?14.6:id==='R'?15:rankOf(id)+SUITS.indexOf(id[0])*.1;
+const byKey=(a,b)=>sortKey(a)-sortKey(b);
+const team=s=>s%2;
+const partnerOf=s=>(s+2)%4;
+function deck(){const d=['M','D','P','R'];SUITS.forEach(s=>{for(let r=2;r<=14;r++)d.push(s+r)});return d}
+function shuffle(a){a=a.slice();const u=new Uint32Array(a.length);crypto.getRandomValues(u);for(let i=a.length-1;i>0;i--){const j=u[i]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+/* every way the given cards can be read as one combination (Phoenix single is resolved later) */
+function combos(ids){
+  const n=ids.length;if(!n)return [];
+  if(n===1){const x=ids[0];if(x==='D')return [{t:'dog',r:0,n:1}];if(x==='P')return [{t:'single',r:null,n:1,ph:true}];return [{t:'single',r:rankOf(x),n:1}]}
+  if(ids.includes('D')||ids.includes('R'))return [];
+  const hasP=ids.includes('P'),hasM=ids.includes('M'),nat=ids.filter(isNat),ph=hasP?1:0;
+  const cnt={};nat.forEach(x=>{const r=rankOf(x);cnt[r]=(cnt[r]||0)+1});if(hasM)cnt[1]=1;
+  const rs=Object.keys(cnt).map(Number).sort((a,b)=>a-b),out=[];
+  if(!hasP&&!hasM){
+    if(n===4&&rs.length===1)return [{t:'bomb',r:rs[0],n:4,sf:false}];
+    if(n>=5&&rs.length===n&&rs[n-1]-rs[0]===n-1&&new Set(nat.map(x=>x[0])).size===1)return [{t:'bomb',r:rs[n-1],n,sf:true}];
+  }
+  if(!hasM){
+    if(n===2&&rs.length===1&&cnt[rs[0]]+ph===2)out.push({t:'pair',r:rs[0],n:2});
+    if(n===3&&rs.length===1&&cnt[rs[0]]+ph===3)out.push({t:'triple',r:rs[0],n:3});
+    if(n===5&&rs.length===2){const [a,b]=rs,ca=cnt[a],cb=cnt[b];
+      if(!hasP){if(ca===3&&cb===2)out.push({t:'full',r:a,n:5});if(cb===3&&ca===2)out.push({t:'full',r:b,n:5})}
+      else{if(ca===3&&cb===1)out.push({t:'full',r:a,n:5});if(cb===3&&ca===1)out.push({t:'full',r:b,n:5});if(ca===2&&cb===2){out.push({t:'full',r:b,n:5});out.push({t:'full',r:a,n:5})}}}
+    if(n>=4&&n%2===0){const k=n/2;
+      if(rs.length===k&&rs[0]>=2&&rs[k-1]-rs[0]===k-1&&rs.every(r=>cnt[r]<=2)){const miss=rs.reduce((a,r)=>a+(2-cnt[r]),0);if(miss===ph)out.push({t:'pairs',r:rs[k-1],n})}}
+  }
+  if(n>=5&&rs.every(r=>cnt[r]===1)&&rs.length===n-ph){
+    const lo=rs[0],hi=rs[rs.length-1],gaps=hi-lo+1-rs.length;
+    if(!hasP){if(gaps===0)out.push({t:'straight',r:hi,n})}
+    else if(gaps===1)out.push({t:'straight',r:hi,n});
+    else if(gaps===0){if(hi<14)out.push({t:'straight',r:hi+1,n});if(lo>2)out.push({t:'straight',r:hi,n})}
+  }
+  return out;
+}
+function beats(c,top){
+  if(!top)return true;
+  if(c.t==='dog')return false;
+  if(c.t==='bomb'){if(top.t!=='bomb')return true;if(c.sf!==top.sf)return c.sf;if(c.sf&&c.n!==top.n)return c.n>top.n;return c.r>top.r}
+  if(top.t==='bomb'||c.t!==top.t||c.n!==top.n)return false;
+  if(c.t==='single'){if(top.r>=15)return false;return c.r>top.r}
+  return c.r>top.r;
+}
+/* best legal reading of these cards against the current top (null top = leading) */
+function pickCombo(ids,top){
+  let cs=combos(ids).map(c=>c.ph?{...c,r:top?(top.t==='single'&&top.r<15?top.r+.5:null):1.5}:c).filter(c=>c.r!==null);
+  if(top)cs=cs.filter(c=>beats(c,top));else cs=cs.filter(c=>c.t!=='dog'||ids.length===1);
+  if(!cs.length)return null;
+  return cs.reduce((a,b)=>b.r>a.r?b:a);
+}
+const hasNat=(hand,w)=>hand.some(x=>isNat(x)&&rankOf(x)===w);
+function takeIds(hand,need,ph){const ids=[];for(const k of Object.keys(need)){const r=+k,m=need[k];const pool=r===1?hand.filter(x=>x==='M'):hand.filter(x=>isNat(x)&&rankOf(x)===r);if(pool.length<m)return null;ids.push(...pool.slice(0,m))}if(ph)ids.push('P');return ids}
+/* lowest play of the top's shape that beats it (optionally containing natural rank w); null if none. Bombs not included. */
+function planFor(hand,top,w){
+  const c={};hand.filter(isNat).forEach(x=>{const r=rankOf(x);c[r]=(c[r]||0)+1});if(hand.includes('M'))c[1]=1;
+  const have=r=>c[r]||0,P=hand.includes('P')?1:0,t=top.t,tr=top.r;
+  if(t==='single'){if(tr>=15)return null;
+    for(let r=Math.floor(tr)+1;r<=14;r++){if(w!=null&&r!==w)continue;if(have(r))return takeIds(hand,{[r]:1},false)}return null}
+  if(t==='pair'||t==='triple'){const k=t==='pair'?2:3;
+    for(let r=tr+1;r<=14;r++){if(w!=null&&r!==w)continue;const h=have(r);if(h>=k)return takeIds(hand,{[r]:k},false);if(P&&h===k-1&&h>=1)return takeIds(hand,{[r]:h},true)}return null}
+  if(t==='full'){for(let T=tr+1;T<=14;T++)for(let Q=2;Q<=14;Q++){if(Q===T)continue;if(w!=null&&w!==T&&w!==Q)continue;
+      const nT=Math.max(0,3-have(T)),nQ=Math.max(0,2-have(Q));if(nT+nQ>P||nT>1||nQ>1)continue;if(have(T)<2&&nT)continue;if(w!=null&&!have(w))continue;
+      return takeIds(hand,{[T]:3-nT,[Q]:2-nQ},nT+nQ===1)}return null}
+  if(t==='straight'){const L=top.n;for(let h=Math.max(tr+1,L);h<=14;h++){const lo=h-L+1;if(lo<1)continue;if(w!=null&&(w<lo||w>h))continue;
+      const miss=[];for(let r=lo;r<=h;r++)if(!have(r))miss.push(r);
+      const need={};for(let r=lo;r<=h;r++)if(have(r))need[r]=1;
+      if(!miss.length)return takeIds(hand,need,false);
+      if(miss.length===1&&P&&miss[0]>=2&&miss[0]!==w)return takeIds(hand,need,true)}return null}
+  if(t==='pairs'){const k=top.n/2;for(let h=tr+1;h<=14;h++){const lo=h-k+1;if(lo<2)continue;if(w!=null&&(w<lo||w>h||!have(w)))continue;
+      let miss=0;const need={};for(let r=lo;r<=h;r++){miss+=Math.max(0,2-have(r));need[r]=Math.min(2,have(r))}
+      if(miss===0||(miss===1&&P))return takeIds(hand,need,miss===1)}return null}
+  return null;
+}
+function bombsIn(hand){
+  const res=[],byR={};hand.filter(isNat).forEach(x=>{(byR[rankOf(x)]=byR[rankOf(x)]||[]).push(x)});
+  Object.values(byR).forEach(v=>{if(v.length===4)res.push(v.slice())});
+  SUITS.forEach(s=>{const rs=hand.filter(x=>isNat(x)&&x[0]===s).map(rankOf).sort((a,b)=>a-b);
+    for(let i=0;i<rs.length;i++)for(let j=i+4;j<rs.length;j++){if(rs[j]-rs[i]!==j-i)break;res.push(rs.slice(i,j+1).map(r=>s+r))}});
+  return res;
+}
+/* a legal play on your own turn that contains the wished rank (bombs count); null if you cannot fulfil it */
+function wishPlan(hand,top,w){
+  if(!w||!hasNat(hand,w))return null;
+  if(!top)return [hand.find(x=>isNat(x)&&rankOf(x)===w)];
+  if(top.t!=='bomb'){const p=planFor(hand,top,w);if(p)return p}
+  for(const b of bombsIn(hand))if(b.some(x=>rankOf(x)===w)&&pickCombo(b,top))return b;
+  return null;
+}
+const nmG=(g,s)=>String((g.names&&g.seats&&g.names[g.seats[s]])||'플레이어').slice(0,10);
+const active=(g,s)=>!g.out.includes(s);
+function nextActive(g,s){for(let k=1;k<=4;k++){const t=(s+k)%4;if(active(g,t))return t}return null}
+function L(g,s){g.log.unshift(s);if(g.log.length>90)g.log.length=90}
+function cname(c){
+  if(!c)return '';const R=RN(c.r);
+  if(c.t==='dog')return '개';if(c.t==='single')return c.r===15?'용':Number.isInteger(c.r)?(c.r===1?'참새':R):'봉황';
+  if(c.t==='pair')return `페어 ${R}`;if(c.t==='triple')return `트리플 ${R}`;if(c.t==='full')return `풀하우스 ${R}`;
+  if(c.t==='straight')return `스트레이트 ${RN(c.r-c.n+1)}~${R}`;if(c.t==='pairs')return `연속 페어 ${RN(c.r-c.n/2+1)}~${R}`;
+  if(c.t==='bomb')return c.sf?`폭탄! 스트레이트 플러시 ${c.n}장`:`폭탄! 포카드 ${R}`;return '';
+}
+function setupGame(g,seats,names,target){
+  Object.assign(g,{seats,names,target,score:[0,0],hist:[],log:[],round:0,winner:null});
+  newRound(g);
+}
+function newRound(g){
+  const d=shuffle(deck());g.hands={};g.stock={};
+  for(let s=0;s<4;s++){g.hands[s]=d.slice(s*14,s*14+8);g.stock[s]=d.slice(s*14+8,s*14+14)}
+  Object.assign(g,{phase:'grand',gt:[null,null,null,null],tichu:[0,0,0,0],pass:{},recv:null,won:{0:[],1:[],2:[],3:[]},out:[],trick:null,turn:null,wish:0,played:[false,false,false,false],dragon:null,last:null});
+  g.round=(g.round||0)+1;
+  L(g,`${g.round}라운드 시작: 8장씩 받았어요. 라지 티츄를 부를지 정하세요`);
+}
+function grand(g,s,yes){
+  if(g.phase!=='grand'||g.gt[s]!==null)return '지금은 정할 수 없어요';
+  g.gt[s]=!!yes;if(yes){g.tichu[s]=2;L(g,`${nmG(g,s)}: 라지 티츄!`)}
+  if(g.gt.every(x=>x!==null)){for(let t=0;t<4;t++)g.hands[t]=g.hands[t].concat(g.stock[t]);g.stock=null;g.phase='exchange';L(g,'6장 더 받았어요. 세 사람에게 한 장씩 줄 카드를 고르세요')}
+  return true;
+}
+function callTichu(g,s){
+  if(!(g.phase==='exchange'||g.phase==='play')||g.played[s]||g.tichu[s]||!active(g,s))return '지금은 티츄를 부를 수 없어요';
+  g.tichu[s]=1;L(g,`${nmG(g,s)}: 스몰 티츄!`);return true;
+}
+function submitPass(g,s,o){
+  if(g.phase!=='exchange')return '지금은 카드를 줄 수 없어요';
+  const ids=[o&&o.r,o&&o.p,o&&o.l];if(ids.some(x=>!x)||new Set(ids).size!==3||!ids.every(x=>g.hands[s].includes(x)))return '세 사람에게 줄 카드를 한 장씩 고르세요';
+  g.pass[s]={r:o.r,p:o.p,l:o.l};
+  if([0,1,2,3].every(t=>g.pass[t]))doExchange(g);
+  return true;
+}
+function withdrawPass(g,s){if(g.phase!=='exchange'||!g.pass[s])return '이미 끝났어요';delete g.pass[s];return true}
+function doExchange(g){
+  const rv={0:{},1:{},2:{},3:{}};
+  for(let s=0;s<4;s++){const o=g.pass[s];g.hands[s]=g.hands[s].filter(x=>x!==o.r&&x!==o.p&&x!==o.l)}
+  for(let s=0;s<4;s++){const o=g.pass[s];[[o.r,(s+1)%4],[o.p,(s+2)%4],[o.l,(s+3)%4]].forEach(([c,t])=>{g.hands[t].push(c);rv[t][s]=c})}
+  g.recv=rv;g.pass={};g.phase='play';g.turn=[0,1,2,3].find(s=>g.hands[s].includes('M'));
+  L(g,`카드를 주고받았어요. 참새를 가진 ${nmG(g,g.turn)} 님이 먼저 내요`);
+}
+function gather(g){
+  if(!g.trick)return;const cards=[].concat(...g.trick.plays.map(p=>p.ids)),to=g.trick.giveTo!=null?g.trick.giveTo:g.trick.ts;
+  g.won[to]=g.won[to].concat(cards);g.trick=null;
+}
+const roundOver=g=>(g.out.length>=2&&team(g.out[0])===team(g.out[1]))||g.out.length>=3;
+function play(g,s,ids,wr,tag){
+  if(g.phase!=='play'||!active(g,s))return '지금은 낼 수 없어요';
+  if(g.dragon&&g.dragon.end)return '라운드가 끝났어요';
+  const hand=g.hands[s];
+  if(!ids||!ids.length||new Set(ids).size!==ids.length||!ids.every(x=>hand.includes(x)))return '손에 있는 카드만 낼 수 있어요';
+  const tr=g.trick,onTurn=g.turn===s&&!g.dragon,following=!!(tr&&!tr.done);
+  let c;
+  if(onTurn){c=pickCombo(ids,following?tr.top:null);if(!c)return following?`${cname(tr.top)}보다 높은 같은 모양이어야 해요`:'낼 수 없는 조합이에요'}
+  else{if(!tr)return '지금은 내 차례가 아니에요';c=pickCombo(ids,tr.top);if(!c||c.t!=='bomb')return '차례가 아닐 땐 더 센 폭탄만 낼 수 있어요'}
+  if(onTurn&&g.wish&&wishPlan(hand,following?tr.top:null,g.wish)&&!hasNat(ids,g.wish))return `소원 ${RN(g.wish)}을(를) 낼 수 있으니 꼭 넣어서 내야 해요`;
+  if(onTurn&&tr&&tr.done)gather(g);
+  g.hands[s]=hand.filter(x=>!ids.includes(x));g.played[s]=true;
+  if(g.wish&&hasNat(ids,g.wish)){L(g,`소원 ${RN(g.wish)} 이루어졌어요`);g.wish=0}
+  if(ids.includes('M')){const w=+wr||0;g.wish=w>=2&&w<=14?w:0}
+  g.last={s,ids:ids.slice().sort(byKey),c};
+  L(g,`${nmG(g,s)}: ${cname(c)}${!onTurn?' (차례 밖 폭탄)':''}${ids.includes('M')&&g.wish?` · 소원 ${RN(g.wish)}`:''}${tag||''}`);
+  if(c.t==='dog'){
+    g.won[s].push('D');g.trick=null;
+    if(!g.hands[s].length){g.out.push(s);L(g,`${nmG(g,s)} 님 ${g.out.length}등으로 나감`)}
+    if(roundOver(g))return endRound(g);
+    const p=partnerOf(s);g.turn=active(g,p)?p:nextActive(g,p);return true;
+  }
+  if(!g.trick)g.trick={plays:[],top:null,ts:null,pp:[],done:false};
+  g.trick.plays.push({s,ids:ids.slice().sort(byKey),c});g.trick.top=c;g.trick.ts=s;g.trick.pp=[];g.trick.done=false;g.dragon=null;
+  if(!g.hands[s].length){g.out.push(s);L(g,`${nmG(g,s)} 님 ${g.out.length}등으로 나감`)}
+  if(roundOver(g))return endRound(g);
+  g.turn=nextActive(g,s);return true;
+}
+function pass(g,s,tag){
+  if(g.phase!=='play'||g.turn!==s||g.dragon)return '지금은 패스할 수 없어요';
+  const tr=g.trick;if(!tr||tr.done)return '선은 패스할 수 없어요. 아무 조합이나 내세요';
+  if(g.wish&&wishPlan(g.hands[s],tr.top,g.wish))return `소원 ${RN(g.wish)}을(를) 낼 수 있으면 꼭 내야 해요`;
+  tr.pp.push(s);L(g,`${nmG(g,s)}: 패스${tag||''}`);
+  const others=[0,1,2,3].filter(t=>active(g,t)&&t!==tr.ts);
+  if(others.every(t=>tr.pp.includes(t))){
+    tr.done=true;const w=tr.ts;g.turn=active(g,w)?w:nextActive(g,w);
+    if(tr.top.t==='single'&&tr.top.r===15){g.dragon={seat:w};L(g,`${nmG(g,w)} 님이 용으로 이겼어요. 상대 한 명에게 넘겨야 해요`)}
+    else L(g,`${nmG(g,w)} 님이 가져가요`);
+  }else g.turn=nextActive(g,s);
+  return true;
+}
+function giveDragon(g,s,to,tag){
+  if(!g.dragon||g.dragon.seat!==s||to==null||team(+to)===team(s))return '지금은 넘길 수 없어요';
+  to=+to;g.trick.giveTo=to;const end=g.dragon.end;g.dragon=null;
+  L(g,`${nmG(g,s)}: 용 더미를 ${nmG(g,to)} 님에게 넘김${tag||''}`);gather(g);
+  if(end)finishRound(g);return true;
+}
+function endRound(g){
+  const dbl=team(g.out[0])===team(g.out[1]);
+  if(!dbl&&g.trick){const top=g.trick.top;if(top&&top.t==='single'&&top.r===15){g.trick.done=true;g.dragon={seat:g.trick.ts,end:true};g.turn=null;L(g,`${nmG(g,g.trick.ts)} 님이 마지막에 용으로 이겼어요. 상대에게 넘겨야 해요`);return true}gather(g)}
+  finishRound(g);return true;
+}
+function finishRound(g){
+  const o=g.out,pts=[0,0],card=[0,0],tb=[0,0];let dbl=null,tail=null,tailPts=0;
+  if(o.length>=2&&team(o[0])===team(o[1])){dbl=team(o[0]);pts[dbl]+=200}
+  else{
+    tail=[0,1,2,3].find(t=>!o.includes(t));
+    if(tail!=null){tailPts=g.hands[tail].reduce((a,x)=>a+CPTS(x),0);card[1-team(tail)]+=tailPts;g.won[o[0]]=g.won[o[0]].concat(g.won[tail]);g.won[tail]=[]}
+    for(let t=0;t<4;t++)card[team(t)]+=g.won[t].reduce((a,x)=>a+CPTS(x),0);
+    pts[0]+=card[0];pts[1]+=card[1];
+  }
+  for(let t=0;t<4;t++)if(g.tichu[t]){const v=g.tichu[t]===2?200:100,d=o[0]===t?v:-v;tb[team(t)]+=d;pts[team(t)]+=d}
+  g.score[0]+=pts[0];g.score[1]+=pts[1];
+  g.hist.push({r:g.round,pts,card,tb,dbl,first:o[0],calls:g.tichu.slice(),tail,tailPts});
+  L(g,`${g.round}라운드 끝 · A팀 ${pts[0]>=0?'+':''}${pts[0]}, B팀 ${pts[1]>=0?'+':''}${pts[1]}${dbl!=null?` (${dbl?'B':'A'}팀 원투!)`:''}`);
+  g.trick=null;g.turn=null;g.dragon=null;
+  if(Math.max(g.score[0],g.score[1])>=g.target&&g.score[0]!==g.score[1]){g.phase='end';g.winner=g.score[0]>g.score[1]?0:1}
+  else g.phase='roundEnd';
+}
+function nextRound(g){if(g.phase!=='roundEnd')return '아직 라운드 중이에요';newRound(g);return true}
+/* simple stand-in for an absent player (host presses "대신 진행") */
+function autoAct(g,s,tag){
+  if(g.phase==='grand'&&g.gt[s]===null)return grand(g,s,false);
+  if(g.phase==='exchange'&&!g.pass[s]){const h=g.hands[s].slice().sort(byKey);const keep=h.filter(x=>x!=='M'&&x!=='R'&&x!=='P');return submitPass(g,s,{r:keep[0],l:keep[1],p:keep[keep.length-1]})}
+  if(g.phase!=='play')return '할 일이 없어요';
+  if(g.dragon&&g.dragon.seat===s)return giveDragon(g,s,(s+1)%4,tag);
+  if(g.turn!==s)return '그 사람 차례가 아니에요';
+  const hand=g.hands[s],tr=g.trick,following=!!(tr&&!tr.done),top=following?tr.top:null;
+  const wp=g.wish?wishPlan(hand,top,g.wish):null;
+  if(wp){const r=play(g,s,wp,0,tag);if(r===true)return r}
+  if(!following){const h=hand.slice().sort(byKey);const c=h.find(x=>x!=='P'&&x!=='R')||h[0];return play(g,s,[c],c==='M'?0:0,tag)}
+  if(team(tr.ts)!==team(s)&&top.t!=='bomb'){const p=planFor(hand,top,null);if(p&&play(g,s,p,0,tag)===true)return true}
+  return pass(g,s,tag);
+}
+
+/* ---------- drawing ---------- */
+const SUITSVG={
+  g:'<svg class="sg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><circle cx="12" cy="12" r="3.6" fill="#fffaf0"/></svg>',
+  k:'<svg class="sg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l3 4.5v10.5H9V6z" fill="currentColor"/><rect x="5" y="16" width="14" height="2.8" rx="1.2" fill="currentColor"/><rect x="10.6" y="18.5" width="2.8" height="4.5" rx="1" fill="currentColor"/></svg>',
+  b:'<svg class="sg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 17 6H7zM3 10.5h18L18 8H6zM5 16h14l-2.6-3.2H7.6zM8 17.5h8v5.5H8z" fill="currentColor"/></svg>',
+  r:'<svg class="sg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l3.1 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.3l-6.4 3.6 1.5-7.1-5.4-4.9 7.2-.8z" fill="currentColor"/></svg>'};
+const SPSVG={
+  M:'<svg class="sg" viewBox="0 0 32 24" aria-hidden="true"><path d="M4 15c2-6 8-9 14-8l6-4-1 6c3 1 5 3 6 6-5-1-9 0-12 2-5 3-10 2-13-2z" fill="currentColor"/><circle cx="21" cy="9" r="1.3" fill="#fffaf0"/><path d="M10 19l-1.5 4M14 19l1 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  D:'<svg class="sg" viewBox="0 0 32 24" aria-hidden="true"><path d="M5 9l4-6 3 4h8l3-4 4 6-2 3v6a5 5 0 0 1-5 5h-8a5 5 0 0 1-5-5v-6z" fill="currentColor"/><circle cx="12.5" cy="12" r="1.5" fill="#fffaf0"/><circle cx="19.5" cy="12" r="1.5" fill="#fffaf0"/><path d="M14 17h4l-2 2z" fill="#fffaf0"/></svg>',
+  P:'<svg class="sg" viewBox="0 0 32 24" aria-hidden="true"><path d="M16 23c-6-2-9-7-8-12 2 2 4 3 6 3-3-3-3-8 1-12 0 4 2 6 4 7 0-2 1-4 3-5-1 4 2 6 2 9 0 5-3 8-8 10z" fill="currentColor"/></svg>',
+  R:'<svg class="sg" viewBox="0 0 32 24" aria-hidden="true"><path d="M3 18c4 1 7-1 8-4 1 3 4 4 7 3-2-1-3-3-2-5 2 2 5 2 7 0-2 0-3-2-3-4 3 1 6 0 8-3-3 0-5-1-6-3-1 3-4 4-7 3 1-2 0-4-2-5 0 3-2 5-5 5 1 2 0 4-2 5 2 1 2 4-1 6z" fill="currentColor"/><circle cx="25" cy="5" r="1.2" fill="#fffaf0"/></svg>'};
+const SPNAME={M:'참새',D:'개',P:'봉황',R:'용'};
+function card(id,o){
+  o=o||{};const nat=isNat(id),cls=nat?id[0]:id+' sp';
+  const lab=nat?`${RN(rankOf(id))} ${SUITNAME[id[0]]}`:SPNAME[id];
+  const inner=nat?`<span class="rk">${RN(rankOf(id))}</span>${SUITSVG[id[0]]}`:`<span class="rk">${id==='M'?'1<br>':''}${SPNAME[id]}</span>${SPSVG[id]}`;
+  const k=`cd ${cls} ${o.size||''} ${o.sel?'sel':''} ${o.isNew?'new':''}`;
+  return o.act?`<button class="${k}" data-act="${o.act}" data-v="${id}" aria-pressed="${!!o.sel}" aria-label="${lab}">${inner}</button>`:`<span class="${k}" role="img" aria-label="${lab}">${inner}</span>`;
+}
+const LOGO='<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#12493f" stroke="#e8b54a" stroke-width="1.5"/><path d="M6 19c2-5 6-7 10-6l4-3-1 4c2 1 4 2 5 5-4-1-7 0-9 1-4 2-7 1-9-1z" fill="#e8b54a"/><path d="M9 11c3-2 6-2 8 0 2-3 5-4 8-3" stroke="#d23a2f" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+
+/* ---------- online plumbing ---------- */
+const COL='sparrow';
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const rid=n=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,x=>ALPH[x%ALPH.length]).join('')};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let me={id:LS.get('sp.pid',null),name:LS.get('sp.name',LS.get('om.name',LS.get('tiki.name','')))};
+if(typeof me.id!=='string'||!/^p[a-z0-9]{10}$/.test(me.id)){me.id='p'+rid(10).toLowerCase();LS.set('sp.pid',me.id)}
+let db=null,dbState='wait',prefill='',code=null,G=null,PL={},gLoaded=false,gUnsub=null,pUnsub=null,loadTimer=null;
+let busy=false,msg='',armed='',copied=false,sel=[],wishPick=0,slotSel='r',slots={r:null,p:null,l:null},targetPick=1000,ctx='';
+const gref=()=>db.doc(COL+'/'+code);
+const pref=id=>db.doc(COL+'/'+code+'/players/'+id);
+const isHost=()=>!!G&&G.host===me.id;
+const mySeat=()=>G&&Array.isArray(G.seats)?G.seats.indexOf(me.id):-1;
+const inGame=()=>mySeat()>=0&&G.phase!=='lobby';
+const nm=s=>nmG(G,s);
+const lobbyIds=()=>Object.keys(PL).sort((a,b)=>(PL[a].joined||0)-(PL[b].joined||0));
+function dbErr(e){const c=String(e&&e.code||'').replace('firestore/','');msg=c==='permission-denied'?'서버가 막고 있어요. 초대받은 기기인지 확인해 주세요.':c==='resource-exhausted'?'오늘 무료 사용량을 다 썼어요. 내일 다시 해 주세요.':c==='not-found'?'방 정보를 찾을 수 없어요.':c==='unavailable'?'서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.':c==='aborted'?'동시에 여러 명이 눌러서 반영이 안 됐어요. 다시 눌러 주세요.':'연결이 불안정해요. 잠시 후 다시 시도해 주세요.'}
+let wq=Promise.resolve();
+function writeG(fn){
+  wq=wq.then(async()=>{
+    if(!code)return;const r=gref();let err=null;
+    const step=cur=>{if(!cur)return null;const g=clone(cur);if(!g.log)g.log=[];const out=fn(g);if(out!==true&&out!==g){err=typeof out==='string'?out:null;return null}err=null;g.mv=(g.mv||0)+1;return JSON.parse(JSON.stringify(g))};
+    let res=null;
+    if(r.tx)res=await r.tx(step);else{res=step(G);if(res)await r.set(res)}
+    if(err){msg=err;render()}else if(res){msg='';G=res;render()}
+  }).catch(e=>{dbErr(e);render()});
+  return wq;
+}
+function subscribe(c){
+  unsub();code=c;G=null;PL={};gLoaded=false;msg='';LS.set('sp.code',c);
+  loadTimer=setTimeout(()=>{if(!gLoaded){msg='방 정보를 불러오지 못하고 있어요. 연결 상태를 확인해 주세요.';render()}},10000);
+  gUnsub=gref().onSnapshot(s=>{
+    if(!s.metadata||!s.metadata.fromCache)clearTimeout(loadTimer);
+    gLoaded=true;G=s.exists?s.data():null;
+    if(!G&&!(s.metadata&&s.metadata.fromCache)){leave();msg='그 방은 더 이상 없어요.';return render()}
+    render();
+  },e=>{clearTimeout(loadTimer);dbErr(e);render()});
+  pUnsub=db.collection(COL+'/'+c+'/players').onSnapshot(q=>{const o={};q.docs.forEach(d=>{o[d.id]=d.data()});PL=o;render()},e=>{dbErr(e);render()});
+  if(window.BogemChat)BogemChat.mount({db,base:COL+'/'+c,me,theme:'dark'});
+  render();
+}
+function unsub(){if(window.BogemChat)BogemChat.unmount();if(gUnsub)gUnsub();if(pUnsub)pUnsub();gUnsub=pUnsub=null;clearTimeout(loadTimer)}
+function leave(){if(code&&G&&G.phase==='lobby'){if(mySeat()>=0)writeG(g=>{if(g.phase!=='lobby')return null;g.seats=g.seats.map(x=>x===me.id?null:x);return true});if(PL[me.id]&&!isHost())pref(me.id).delete().catch(()=>{})}unsub();code=null;G=null;PL={};LS.del('sp.code');msg='';render()}
+function takeName(){const v=String(($('#nameIn')||{}).value||me.name||'').trim().slice(0,10);if(!v){msg='닉네임을 먼저 입력하세요.';render();return false}me.name=v;LS.set('sp.name',v);return true}
+async function joinDoc(c){const r=db.doc(COL+'/'+c+'/players/'+me.id),s=await r.get();if(s.exists)await r.update({name:me.name});else await r.set({name:me.name,joined:Date.now()})}
+async function createRoom(){
+  if(!takeName()||!db)return;busy=true;msg='';render();
+  try{let c=null;for(let i=0;i<4&&!c;i++){const t=rid(5);const s=await db.doc(COL+'/'+t).get();if(!s.exists)c=t}
+    if(!c)throw{code:'unavailable'};
+    await db.doc(COL+'/'+c).set({host:me.id,created:Date.now(),phase:'lobby',seats:[null,null,null,null],log:[],mv:0});
+    await joinDoc(c);busy=false;subscribe(c);
+  }catch(e){busy=false;dbErr(e);render()}
+}
+async function joinRoom(raw){
+  if(!takeName()||!db)return;const c=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(c.length!==5){msg='방 코드 5자리를 입력하세요.';return render()}
+  busy=true;msg='';render();
+  try{const s=await db.doc(COL+'/'+c).get();if(!s.exists){busy=false;msg='그 코드의 방을 찾을 수 없어요.';return render()}
+    await joinDoc(c);busy=false;subscribe(c);
+  }catch(e){busy=false;dbErr(e);render()}
+}
+
+/* ---------- views ---------- */
+const M=()=>msg?`<p class="msg" role="alert">${esc(msg)}</p>`:'';
+const TN=t=>t?'B팀':'A팀';
+function top(){
+  const room=code?`<span class="pill">방 ${esc(code)}</span>`:'';
+  const s=mySeat(),turn=G&&G.phase==='play'&&G.turn!=null?`<span class="pill ${G.turn===s?'b':''}">${G.turn===s?'내 차례':esc(nm(G.turn))+' 차례'}</span>`:'';
+  const lv=code?`<button class="btn sm ghost" data-act="leave">${armed==='leave'?'정말 나갈까요?':'나가기'}</button>`:'';
+  return `<header class="top"><div class="brand">${LOGO}참새와 용</div><a class="pill" href="../" aria-label="보겜 월드로 돌아가기">←<span class="bk"> 보겜 월드</span></a>${room}${turn}${lv}</header>`;
+}
+function vHome(){
+  const note=dbState==='nocfg'?'<p class="msg">아직 게임 서버 설정 전이에요.</p>':dbState==='off'?'<p class="msg">게임 서버에 연결할 수 없어요. 잠시 후 새로고침해 주세요.</p>':'';
+  const off=busy||!db;
+  return `<main class="wrap home">
+  <section class="hero"><h1>참새와 <em>용</em><span class="from">티츄 규칙</span></h1><p class="lede">마주 앉은 두 사람이 한 팀. 같은 모양의 더 센 조합을 내서 손패를 먼저 털어요. 5·10·K와 용을 담은 카드 더미가 점수. “나 1등으로 나간다!” 싶으면 스몰 티츄(+100), 카드 8장만 보고 걸면 라지 티츄(+200). 딱 4명, 1000점 먼저.</p></section>
+  <ol class="route">
+   <li><b>8장 → 라지 티츄</b>8장만 보고 1등 자신 있으면 라지 티츄(성공 +200, 실패 −200)</li>
+   <li><b>14장 → 한 장씩 주기</b>왼쪽 상대·파트너·오른쪽 상대에게 한 장씩 동시에</li>
+   <li><b>참새부터</b>싱글·페어·트리플·풀하우스·스트레이트·연속 페어. 같은 모양 더 높게</li>
+   <li><b>폭탄</b>포카드·스트레이트 플러시는 언제든, 남의 차례에도 끼어들 수 있어요</li>
+   <li><b>점수</b>5는 5점, 10·K는 10점, 용 +25, 봉황 −25. 같은 팀이 1·2등이면 200점</li>
+  </ol>
+  <div class="homegrid">
+   <section class="panel"><h2>방 만들기 · 입장</h2>
+    <label class="fl" for="nameIn">닉네임<input id="nameIn" maxlength="10" value="${esc(me.name)}" placeholder="게임에서 쓸 이름" autocomplete="off"></label>
+    <button class="btn primary big" data-act="create" ${off?'disabled':''}>${busy?'만드는 중…':'새 방 만들기'}</button>
+    <div class="or">또는 친구에게 받은 코드로 입장</div>
+    <form class="joinf" data-form="join"><input id="codeIn" name="c" maxlength="5" placeholder="방 코드 5자리" autocomplete="off" aria-label="방 코드" value="${esc(prefill)}"><button class="btn" ${off?'disabled':''}>입장</button></form>
+    ${note}${M()}
+    <p class="hint" style="margin-top:14px">${prefill?`초대받은 방 코드 ${esc(prefill)}가 입력돼 있어요. 닉네임만 쓰고 입장하세요.`:'친구가 보낸 초대 링크로 열면 코드가 자동으로 들어가요.'}</p>
+   </section>
+   <section class="panel"><h2>특수 카드 4장</h2><ul class="specials">
+    <li>${card('M',{size:'cmd'})}<span><b>참새 (1)</b>가장 낮은 카드. 가진 사람이 처음 선. 낼 때 소원 숫자를 말하면, 그 숫자를 낼 수 있는 사람은 자기 차례에 꼭 내야 해요.</span></li>
+    <li>${card('D',{size:'cmd'})}<span><b>개</b>선일 때만 혼자 내요. 선을 파트너에게 넘겨요.</span></li>
+    <li>${card('P',{size:'cmd'})}<span><b>봉황 (−25점)</b>조합에선 아무 숫자 대신(폭탄 제외). 혼자 내면 바로 앞 카드보다 0.5 높아요. 용은 못 이겨요.</span></li>
+    <li>${card('R',{size:'cmd'})}<span><b>용 (+25점)</b>가장 센 싱글. 용으로 이긴 더미는 상대 한 명에게 줘야 해요.</span></li>
+   </ul></section>
+  </div></main>`;
+}
+function vLobby(){
+  const s=mySeat(),seated=G.seats.filter(Boolean).length,watch=lobbyIds().filter(id=>!G.seats.includes(id));
+  const seatBox=i=>{const p=G.seats[i],t=team(i);return `<div class="seat ${t?'tb':'ta'}"><span class="lbl"><span class="tdot"></span> ${TN(t)} · ${i+1}번 자리</span>
+    <span class="who ${p?'':'empty'}">${p?esc(String((PL[p]&&PL[p].name)||'플레이어').slice(0,10))+(p===G.host?' <span class="tag">방장</span>':'')+(p===me.id?' <span class="tag b">나</span>':''):'빈자리'}</span>
+    ${!p&&PL[me.id]?`<button class="btn sm" data-act="sit" data-v="${i}">여기 앉기</button>`:p===me.id?`<button class="btn sm ghost" data-act="stand">일어나기</button>`:''}</div>`};
+  return `<main class="wrap"><div class="lobby">
+   <section class="panel"><span class="lbl">방 코드</span><div class="code">${esc(code)}</div>
+    <button class="btn" data-act="copy">${copied?'복사했어요':'초대 링크 복사'}</button>
+    <p class="hint" style="margin-top:14px">초대 링크를 보내면 친구가 바로 들어와요. 4명이 자리에 앉으면 시작할 수 있고, 남는 사람은 구경할 수 있어요.</p>
+    <p class="hint" style="margin-top:6px;overflow-wrap:anywhere">${esc(inviteUrl())}</p></section>
+   <section class="panel"><h2>자리 · 팀 <span class="hint">(마주 보는 자리끼리 한 팀)</span></h2>
+    <div class="seats">${seatBox(0)}${seatBox(1)}${seatBox(3)}${seatBox(2)}</div>
+    <p class="hint">1번·3번 자리가 A팀, 2번·4번 자리가 B팀이에요. 차례는 1→2→3→4번 순서.</p>
+    ${watch.length?`<p class="watchers" style="margin-top:8px">자리 없음: ${watch.map(id=>esc(String(PL[id].name||'플레이어').slice(0,10))).join(', ')}</p>`:''}
+    ${PL[me.id]?'':'<button class="btn primary" data-act="join2" style="margin-top:10px">이 방에 참여하기</button>'}
+    ${isHost()?`<div style="margin-top:12px"><label class="fl" for="tsel">목표 점수<select id="tsel" data-ch="target">${[[1000,'1000점 (기본)'],[500,'500점 (짧게)'],[300,'300점 (맛보기)']].map(([v,t])=>`<option value="${v}" ${targetPick===v?'selected':''}>${t}</option>`).join('')}</select></label>
+     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="shuffleSeats" ${lobbyIds().length<1?'disabled':''}>자리 섞기</button><button class="btn primary" style="flex:1" data-act="start" ${seated===4?'':'disabled'}>${seated===4?'게임 시작':`4명이 앉아야 시작 (${seated}/4)`}</button></div></div>`:'<p class="wait" style="margin-top:12px">방장이 시작하면 8장씩 받아요.</p>'}
+    ${M()}</section></div></main>`;
+}
+function seatHtml(s,pos){
+  const g=G,t=team(s),cnt=(g.hands[s]||[]).length,outI=g.out.indexOf(s);
+  const tr=g.trick,passed=tr&&!tr.done&&tr.pp.includes(s);
+  const badges=[];
+  if(g.tichu[s]===2)badges.push('<span class="badge t2">라지 티츄</span>');else if(g.tichu[s]===1)badges.push('<span class="badge t1">스몰 티츄</span>');
+  if(outI>=0)badges.push(`<span class="badge out">${outI+1}등 퇴장</span>`);
+  else if(g.phase==='play'&&g.turn===s&&!g.dragon)badges.push('<span class="badge go">차례</span>');
+  if(passed)badges.push('<span class="badge pass">패스</span>');
+  if(g.dragon&&g.dragon.seat===s)badges.push('<span class="badge go">용 넘기는 중</span>');
+  if(g.phase==='grand')badges.push(g.gt[s]===null?'<span class="badge pass">고민 중</span>':'<span class="badge pass">결정</span>');
+  if(g.phase==='exchange')badges.push(g.pass[s]?'<span class="badge pass">카드 줌</span>':'<span class="badge pass">고르는 중</span>');
+  const lab=pos==='top'?'파트너':pos==='left'?'왼쪽 상대':'오른쪽 상대';
+  return `<div class="pl s-${pos} ${t?'tb':'ta'} ${g.phase==='play'&&g.turn===s&&!g.dragon?'turn':''} ${outI>=0?'out':''}" style="border-left:5px solid var(--t)"><span class="lbl">${lab}</span><span class="nm"><span>${esc(nm(s))}</span></span>
+   <span class="st"><span><span class="back"></span> ${cnt}장</span>${badges.join('')}</span></div>`;
+}
+function midHtml(){
+  const g=G,tr=g.trick,wish=g.wish?`<span class="wish">소원 ${RN(g.wish)}</span>`:'';
+  if(g.phase==='grand')return `<div class="mid"><p class="by">8장씩 받았어요<br>라지 티츄를 부를지 정하는 중</p>${wish}</div>`;
+  if(g.phase==='exchange')return `<div class="mid"><p class="by">카드 주고받는 중 (${Object.keys(g.pass).length}/4)</p></div>`;
+  if(g.phase==='roundEnd'||g.phase==='end')return `<div class="mid"><p class="by">${g.hist.length}라운드 끝</p></div>`;
+  if(!tr){const l=g.last&&g.last.c.t==='dog'?`<p class="hist">${esc(nm(g.last.s))} 님이 개를 내서 선이 넘어왔어요</p>`:'';return `<div class="mid">${l}<p class="by"><b>${esc(nm(g.turn))}</b> 님 선 (먼저 내기)</p>${wish}</div>`}
+  const t=tr.plays[tr.plays.length-1],prev=tr.plays.slice(0,-1).slice(-3);
+  return `<div class="mid">${prev.length?`<p class="hist">${prev.map(p=>`${esc(nm(p.s))} ${esc(cname(p.c))}`).join(' → ')} →</p>`:''}
+   <div class="trick">${t.ids.map(id=>card(id,{size:'cmd'})).join('')}</div>
+   <p class="by"><b>${esc(nm(t.s))}</b> · ${esc(cname(t.c))}</p>
+   ${tr.done?`<p class="done">${g.dragon?`${esc(nm(g.dragon.seat))} 님이 용 더미를 상대에게 넘기는 중`:`모두 패스! ${esc(nm(tr.ts))} 님이 가져가요`}</p><p class="hist">가져가기 전에 폭탄을 낼 수 있어요</p>`:''}${wish}</div>`;
+}
+function handHtml(){
+  const g=G,s=mySeat();
+  if(s<0)return `<section class="me"><p class="wait">구경 중이에요. 손패는 보이지 않아요.</p>${M()}</section>`;
+  const hand=(g.hands[s]||[]).slice().sort(byKey);
+  sel=sel.filter(x=>hand.includes(x));
+  const newIds=g.recv&&g.recv[s]&&!g.played[s]?Object.values(g.recv[s]):[];
+  const tichuBtn=(g.phase==='exchange'||g.phase==='play')&&!g.played[s]&&!g.tichu[s]&&active(g,s)?`<button class="btn call sm" data-act="tichu">${armed==='tichu'?'정말 스몰 티츄? (+100/−100)':'스몰 티츄!'}</button>`:'';
+  const myTurn=g.phase==='play'&&g.turn===s&&!g.dragon;
+  let head='',body='',acts='';
+  if(g.phase==='grand'){
+    head=g.gt[s]===null?'8장을 보고 정하세요':g.gt[s]?'라지 티츄를 불렀어요!':'6장 더 받을 거예요';
+    body=`<div class="hand">${hand.map(id=>card(id)).join('')}</div>`;
+    acts=g.gt[s]===null?`<div class="acts"><button class="btn call" data-act="grand" data-v="1">${armed==='grand'?'정말 라지 티츄? (+200/−200)':'라지 티츄!'}</button><button class="btn primary" data-act="grand" data-v="0">6장 더 받기</button></div>`:`<p class="wait">다른 사람 기다리는 중 (${g.gt.filter(x=>x!==null).length}/4)</p>`;
+  }else if(g.phase==='exchange'){
+    const done=!!g.pass[s];
+    head=done?'카드를 줬어요':'한 사람에게 한 장씩 줄 카드를 고르세요';
+    const slotBox=(k,lab,to)=>{const c=done?g.pass[s][k]:slots[k];return `<button class="slot ${!done&&slotSel===k?'on':''}" ${done?'disabled':`data-act="slot" data-v="${k}"`}><b>${lab}</b><span>${esc(nm(to))}</span>${c?card(c,{size:'csm'}):'<span>빈칸</span>'}</button>`};
+    body=`<div class="slots">${slotBox('l','왼쪽 상대',(s+3)%4)}${slotBox('p','파트너',(s+2)%4)}${slotBox('r','오른쪽 상대',(s+1)%4)}</div>
+     <div class="hand">${hand.filter(id=>done||!Object.values(slots).includes(id)).map(id=>card(id,done?{}:{act:'tap'})).join('')}</div>`;
+    acts=done?`<p class="wait">다른 사람 기다리는 중 (${Object.keys(g.pass).length}/4)</p><div class="acts"><button class="btn sm ghost" data-act="unpass">다시 고르기</button>${tichuBtn}</div>`:
+      `<p class="hint">칸을 누르고 카드를 누르면 들어가요. 칸 안의 카드를 다시 누르면 빠져요.</p><div class="acts"><button class="btn primary" data-act="sendPass" ${slots.r&&slots.p&&slots.l?'':'disabled'}>카드 주기</button>${tichuBtn}</div>`;
+  }else if(g.phase==='play'){
+    const outI=g.out.indexOf(s);
+    if(outI>=0){head=`${outI+1}등으로 나갔어요!`;body='<p class="wait">파트너를 응원해 주세요. 남은 판은 구경할 수 있어요.</p>'}
+    else{
+      const tr=g.trick,following=!!(tr&&!tr.done),topC=following?tr.top:null;
+      head=g.dragon&&g.dragon.seat===s?'용으로 이겼어요!':myTurn?(following?'내 차례: 더 높게 내거나 패스':'내 차례: 선이에요, 아무 조합이나'):`${esc(nm(g.turn))} 님 차례`;
+      let combo='';
+      if(sel.length){const c=myTurn?pickCombo(sel,topC):(tr?pickCombo(sel,tr.top):null);
+        if(c&&(myTurn||c.t==='bomb'))combo=`<p class="combo good">${esc(cname(c))}</p>`;
+        else{const any=pickCombo(sel,null);combo=`<p class="combo bad">${any?`${esc(cname(any))} — ${myTurn?`${following?esc(cname(topC))+'보다 높은 같은 모양이 필요해요':'낼 수 없어요'}`:'차례가 아닐 땐 더 센 폭탄만'}`:'조합이 안 돼요'}</p>`}}
+      const mustWish=myTurn&&g.wish&&wishPlan(g.hands[s],topC,g.wish);
+      const wishRow=sel.includes('M')&&myTurn?`<div class="wishes"><span class="hint">소원:</span>${[0,2,3,4,5,6,7,8,9,10,11,12,13,14].map(r=>`<button class="btn ${wishPick===r?'on':''}" data-act="wish" data-v="${r}">${r?RN(r):'없음'}</button>`).join('')}</div>`:'';
+      const recv=newIds.length?`<div class="recv"><span class="hint">받은 카드</span>${[[(s+3)%4,'왼쪽'],[(s+2)%4,'파트너'],[(s+1)%4,'오른쪽']].map(([f,l])=>`<span>${l} ${card(g.recv[s][f],{size:'csm'})}</span>`).join('')}</div>`:'';
+      body=`${recv}<div class="hand">${hand.map(id=>card(id,{act:'tap',sel:sel.includes(id),isNew:newIds.includes(id)})).join('')}</div>${combo}${mustWish?`<p class="combo good">소원 ${RN(g.wish)}을(를) 낼 수 있어요. 꼭 넣어서 내야 해요 <button class="btn sm" data-act="wishPick">골라 주기</button></p>`:''}${wishRow}`;
+      const bombable=!myTurn&&tr&&!(g.dragon&&g.dragon.end)&&bombsIn(g.hands[s]).length>0;
+      acts=`<div class="acts">${myTurn?`<button class="btn primary" data-act="play" ${sel.length?'':'disabled'}>내기</button>${following?`<button class="btn" data-act="pass" ${mustWish?'disabled':''}>패스</button>`:''}`:''}${bombable?`<button class="btn call" data-act="bomb" ${sel.length?'':'disabled'}>폭탄!</button>`:''}${sel.length?'<button class="btn ghost sm" data-act="clear">선택 해제</button>':''}${tichuBtn}</div>`;
+    }
+  }
+  return `<section class="me ${myTurn||(g.phase==='grand'&&g.gt[s]===null)||(g.phase==='exchange'&&!g.pass[s])?'turn':''}"><div class="mehead"><h2>${head}</h2><span class="${team(s)?'tb':'ta'}"><span class="tdot"></span> ${TN(team(s))} · ${esc(nm(s))}${g.tichu[s]===2?' · <span class="badge t2">라지 티츄</span>':g.tichu[s]===1?' · <span class="badge t1">스몰 티츄</span>':''}</span></div>${body}${acts}${M()}</section>`;
+}
+function dragonModal(){
+  const g=G,s=mySeat();if(!(g.dragon&&g.dragon.seat===s))return '';
+  const pts=g.trick?[].concat(...g.trick.plays.map(p=>p.ids)).reduce((a,x)=>a+CPTS(x),0):0;
+  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="dgT"><section class="panel"><h2 id="dgT">용 더미를 누구에게?</h2><p class="hint">용으로 이긴 카드 더미(${pts}점)는 상대 한 명에게 줘야 해요.${g.dragon.end?' 마지막 판이에요.':''} 그 전에 누가 폭탄을 내면 그 사람이 가져가요.</p>
+   <div class="acts">${[(s+3)%4,(s+1)%4].map(o=>`<button class="btn primary" data-act="give" data-v="${o}">${o===(s+3)%4?'왼쪽':'오른쪽'} · ${esc(nm(o))} (${g.out.includes(o)?'나감, ':''}${(g.hands[o]||[]).length}장)</button>`).join('')}</div></section></div>`;
+}
+function sideHtml(){
+  const g=G,names=t=>[t,t+2].map(s=>esc(nm(s))).join(' · ');
+  const proxyTarget=g.phase==='grand'?[0,1,2,3].filter(s=>g.gt[s]===null):g.phase==='exchange'?[0,1,2,3].filter(s=>!g.pass[s]):g.phase==='play'?(g.dragon?[g.dragon.seat]:g.turn!=null?[g.turn]:[]):[];
+  const others=proxyTarget.filter(s=>s!==mySeat());
+  const proxy=isHost()&&others.length?`<button class="btn ghost sm" data-act="proxy">${armed==='proxy'?`${others.map(nm).map(esc).join(', ')} 님 대신 진행할까요?`:`응답 없음: ${others.map(nm).map(esc).join(', ')} 님 대신 진행`}</button>`:'';
+  return `<aside class="side">
+   <section class="panel"><h2>점수 <span class="hint">${g.target}점 먼저</span></h2><div class="score">
+    <div class="sc ta"><span>A팀 · ${names(0)}</span><b>${g.score[0]}</b></div><div class="sc tb"><span>B팀 · ${names(1)}</span><b>${g.score[1]}</b></div></div>
+    ${g.hist.length?`<table style="margin-top:10px"><thead><tr><th>라운드</th><th class="n">A팀</th><th class="n">B팀</th></tr></thead><tbody>${g.hist.slice(-6).map(h=>`<tr><td>${h.r}${h.dbl!=null?' 원투':''}</td><td class="n">${h.pts[0]}</td><td class="n">${h.pts[1]}</td></tr>`).join('')}</tbody></table>`:''}
+    ${proxy?`<div style="margin-top:10px">${proxy}</div>`:''}</section>
+   <section class="panel"><h2>진행 기록</h2><ol class="log">${g.log.slice(0,50).map(x=>`<li>${esc(x)}</li>`).join('')}</ol></section></aside>`;
+}
+function resultHtml(){
+  const g=G,h=g.hist[g.hist.length-1];if(!h)return '';
+  const line=t=>{const items=[];if(h.dbl!=null)items.push(h.dbl===t?'원투 피니시 +200':'원투 당함 0');else{items.push(`카드 점수 ${h.card[t]}`);if(h.tail!=null&&team(h.tail)!==t&&h.tailPts)items.push(`(꼴찌 ${esc(nm(h.tail))} 손패 ${h.tailPts}점 포함)`)}
+    [t,t+2].forEach(s=>{if(h.calls[s])items.push(`${esc(nm(s))} ${h.calls[s]===2?'라지':'스몰'} 티츄 ${h.first===s?'성공':'실패'} ${h.first===s?'+':'−'}${h.calls[s]===2?200:100}`)});
+    return `<div class="sc ${t?'tb':'ta'}"><span>${TN(t)}</span><b>${h.pts[t]>=0?'+':''}${h.pts[t]}</b><ul>${items.map(x=>`<li>${x}</li>`).join('')}</ul></div>`};
+  return `<section class="me"><div class="mehead"><h2>${h.r}라운드 결과 · 1등 ${esc(nm(h.first))}</h2></div><div class="res">${line(0)}${line(1)}</div>
+   ${g.phase==='end'?'':isHost()?'<button class="btn primary big" data-act="next">다음 라운드</button>':'<p class="wait">방장이 다음 라운드를 시작해요.</p>'}${M()}</section>`;
+}
+function vGame(){
+  const g=G,s=mySeat(),me0=s<0?0:s;
+  const tbl=`<div class="table">${seatHtml((me0+2)%4,'top')}${seatHtml((me0+3)%4,'left')}${midHtml()}${seatHtml((me0+1)%4,'right')}</div>`;
+  const endBanner=g.phase==='end'?`<section class="me" style="border-color:var(--gold)"><span class="lbl">${g.target}점 달성 · 최종 우승</span><h2 style="font-size:clamp(40px,7vw,68px);color:var(${g.winner?'--tb':'--ta'})">${TN(g.winner)} 승리!</h2><p class="hint">${[g.winner,g.winner+2].map(x=>esc(nm(x))).join(' · ')} · ${g.score[g.winner]} 대 ${g.score[1-g.winner]}</p>${isHost()?'<button class="btn primary big" data-act="again">같은 방에서 다시 하기</button>':'<p class="wait">방장이 다시 하기를 누르면 대기실로 돌아가요.</p>'}</section>`:'';
+  const lower=g.phase==='roundEnd'||g.phase==='end'?resultHtml():handHtml();
+  return `<main class="wrap"><div class="game"><div>${endBanner}${tbl}${lower}</div>${sideHtml()}</div></main>${dragonModal()}`;
+}
+function view(){
+  if(!code)return vHome();
+  if(!G)return `<main class="wrap"><div class="panel"><h2>방 ${esc(code)} 불러오는 중</h2>${M()}</div></main>`;
+  if(G.phase==='lobby')return vLobby();
+  return vGame();
+}
+function render(){
+  if(G&&G.phase!=='lobby'){const s=mySeat(),k=G.phase+'|'+G.round+'|'+(s>=0&&G.hands?(G.hands[s]||[]).length:'');if(k!==ctx){if(!ctx.startsWith(G.phase+'|'+G.round)){slots={r:null,p:null,l:null};slotSel='l'}ctx=k;wishPick=0}}
+  const ae=document.activeElement,keep=[...document.querySelectorAll('#app input[id]')].map(el=>({id:el.id,v:el.value,f:el===ae}));
+  $('#app').innerHTML=top()+view();
+  keep.forEach(k=>{const el=document.getElementById(k.id);if(!el)return;if(k.v!==''||!el.value)el.value=k.v;if(k.f)el.focus()});
+}
+const inviteUrl=()=>location.href.split('#')[0].split('?')[0]+'#'+code;
+const arm=a=>{armed=a;render();setTimeout(()=>{if(armed===a){armed='';render()}},3000)};
+const act=fn=>writeG(g=>{const s=g.seats.indexOf(me.id);if(s<0)return '자리에 앉은 사람만 할 수 있어요';return fn(g,s)});
+
+/* ---------- actions ---------- */
+const H={
+  create(){createRoom()},
+  leave(){if(armed!=='leave')return arm('leave');armed='';leave()},
+  copy(){try{navigator.clipboard.writeText(inviteUrl()).then(()=>{copied=true;render();setTimeout(()=>{copied=false;render()},2000)}).catch(()=>{msg='복사가 막혀 있어요. 코드를 직접 알려 주세요.';render()})}catch(e){}},
+  async join2(){if(!takeName())return;try{await joinDoc(code)}catch(e){dbErr(e);render()}},
+  sit(v){const i=+v;writeG(g=>{if(g.phase!=='lobby')return null;if(g.seats[i]&&g.seats[i]!==me.id)return '이미 누가 앉았어요';g.seats=g.seats.map(x=>x===me.id?null:x);g.seats[i]=me.id;return true})},
+  stand(){writeG(g=>{if(g.phase!=='lobby')return null;g.seats=g.seats.map(x=>x===me.id?null:x);return true})},
+  shuffleSeats(){const ids=lobbyIds().slice(0,4);writeG(g=>{if(g.phase!=='lobby'||g.host!==me.id)return null;const sh=shuffle(ids);g.seats=[0,1,2,3].map(i=>sh[i]||null);return true})},
+  start(){const names={};lobbyIds().forEach(id=>{names[id]=String(PL[id].name||'플레이어').slice(0,10)});const t=targetPick;
+    writeG(g=>{if(g.phase!=='lobby'||g.host!==me.id)return null;if(g.seats.filter(Boolean).length!==4)return '4명이 앉아야 해요';const nm2={};g.seats.forEach(p=>{nm2[p]=names[p]||'플레이어'});setupGame(g,g.seats.slice(),nm2,t);return true})},
+  grand(v){if(v==='1'&&armed!=='grand')return arm('grand');armed='';act((g,s)=>grand(g,s,v==='1'))},
+  tichu(){if(armed!=='tichu')return arm('tichu');armed='';act((g,s)=>callTichu(g,s))},
+  slot(k){if(slots[k]){slots[k]=null;slotSel=k}else slotSel=k;render()},
+  tap(id){
+    if(G.phase==='exchange'){const ks=['l','p','r'];let k=slots[slotSel]?ks.find(x=>!slots[x]):slotSel;if(!k)return;slots[k]=id;slotSel=ks.find(x=>!slots[x])||k;return render()}
+    sel=sel.includes(id)?sel.filter(x=>x!==id):sel.concat(id);if(!sel.includes('M'))wishPick=0;render();
+  },
+  clear(){sel=[];wishPick=0;render()},
+  wish(v){wishPick=+v||0;render()},
+  wishPick(){const s=mySeat(),tr=G.trick,top=tr&&!tr.done?tr.top:null;const p=wishPlan(G.hands[s],top,G.wish);if(p){sel=p.slice();render()}},
+  sendPass(){const o={...slots};act((g,s)=>submitPass(g,s,o))},
+  unpass(){act((g,s)=>withdrawPass(g,s))},
+  play(){const ids=sel.slice(),w=wishPick;act((g,s)=>{const r=play(g,s,ids,w);if(r===true)sel=[];return r})},
+  bomb(){const ids=sel.slice();act((g,s)=>{const r=play(g,s,ids,0);if(r===true)sel=[];return r})},
+  pass(){act((g,s)=>pass(g,s))},
+  give(v){act((g,s)=>giveDragon(g,s,+v))},
+  next(){writeG(g=>{if(g.host!==me.id)return null;return nextRound(g)})},
+  proxy(){if(armed!=='proxy')return arm('proxy');armed='';writeG(g=>{if(g.host!==me.id)return null;const mine=g.seats.indexOf(me.id);let did=false;
+    for(let k=0;k<4;k++){const tg=g.phase==='grand'?[0,1,2,3].filter(s=>g.gt[s]===null):g.phase==='exchange'?[0,1,2,3].filter(s=>!g.pass[s]):g.phase==='play'?(g.dragon?[g.dragon.seat]:g.turn!=null?[g.turn]:[]):[];
+      const s=tg.find(x=>x!==mine);if(s==null)break;if(autoAct(g,s,' (방장이 대신)')!==true)break;did=true;if(g.phase==='play')break}
+    return did||'대신 진행할 수 없어요'})},
+  again(){writeG(g=>{if(g.phase!=='end'||g.host!==me.id)return null;return Object.keys(g).forEach(k=>{if(!['host','created','seats','mv'].includes(k))delete g[k]}),Object.assign(g,{phase:'lobby',log:[]}),true})}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.preventDefault();const f=H[b.dataset.act];if(f)f(b.dataset.v)});
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.ch==='target'){targetPick=+t.value||1000;render()}});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.dataset.form==='join')joinRoom(f.c.value)});
+window.addEventListener('hashchange',()=>{const h=decodeURIComponent(location.hash.slice(1)).toUpperCase();if(!code&&/^[A-Z0-9]{5}$/.test(h)){prefill=h;const el=$('#codeIn');if(el)el.value=h;render()}});
+
+render();
+const waitBogem=()=>new Promise(r=>{if(window.bogem)return r(window.bogem);const t=setTimeout(()=>{if(!window.bogemGate)r({db:null,ai:null,error:'timeout'})},15000);window.addEventListener('bogem-gate',()=>clearTimeout(t),{once:true});window.addEventListener('bogem-ready',()=>{clearTimeout(t);r(window.bogem)},{once:true})});
+(async()=>{
+  const h=decodeURIComponent(location.hash.slice(1)).toUpperCase();
+  if(/^[A-Z0-9]{5}$/.test(h))prefill=h;
+  render();
+  const b=await waitBogem();
+  db=b.db||null;dbState=db?'on':(b.error==='nocfg'?'nocfg':'off');
+  const saved=LS.get('sp.code',null);
+  if(db&&typeof saved==='string'&&/^[A-Z0-9]{5}$/.test(saved)&&(!prefill||prefill===saved))subscribe(saved);else render();
+})();
+}
+</script>
+</body>
+</html>
