@@ -568,7 +568,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.
 window.addEventListener('hashchange',()=>{const h=decodeURIComponent(location.hash.slice(1)).toUpperCase();if(!code&&/^[A-Z0-9]{5}$/.test(h)){prefill=h;const el=$('#codeIn');if(el)el.value=h;render()}});
 
 render();
-const waitBogem=()=>new Promise(r=>{if(window.bogem)return r(window.bogem);const t=setTimeout(()=>r({db:null,ai:null,error:'timeout'}),15000);window.addEventListener('bogem-ready',()=>{clearTimeout(t);r(window.bogem)},{once:true})});
+const waitBogem=()=>new Promise(r=>{if(window.bogem)return r(window.bogem);const t=setTimeout(()=>{if(!window.bogemGate)r({db:null,ai:null,error:'timeout'})},15000);window.addEventListener('bogem-gate',()=>clearTimeout(t),{once:true});window.addEventListener('bogem-ready',()=>{clearTimeout(t);r(window.bogem)},{once:true})});
 (async()=>{
   const h=decodeURIComponent(location.hash.slice(1)).toUpperCase();
   if(/^[A-Z0-9]{5}$/.test(h))prefill=h;

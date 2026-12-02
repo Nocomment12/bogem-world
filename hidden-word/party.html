@@ -581,7 +581,7 @@ setInterval(()=>{
   else if(left<=0) doReveal();
 },500);
 
-const waitBogem=()=>new Promise(r=>{if(window.bogem)return r(window.bogem);const t=setTimeout(()=>r({db:null,ai:null,error:'timeout'}),15000);window.addEventListener('bogem-ready',()=>{clearTimeout(t);r(window.bogem)},{once:true})});
+const waitBogem=()=>new Promise(r=>{if(window.bogem)return r(window.bogem);const t=setTimeout(()=>{if(!window.bogemGate)r({db:null,ai:null,error:'timeout'})},15000);window.addEventListener('bogem-gate',()=>clearTimeout(t),{once:true});window.addEventListener('bogem-ready',()=>{clearTimeout(t);r(window.bogem)},{once:true})});
 const boot=d=>{
   S=(d&&d.phase)?d:(load()||fresh());
   S.modal=null;

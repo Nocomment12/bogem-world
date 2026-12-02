@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>보겜 월드 관리실</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script>window.BOGEM_ADMIN=true</script>
+<script src="../config.js"></script>
+<script type="module" src="../lib/bogem.js"></script>
+<style>
+/* VOICE the owner's back office: plain, quick to scan, nothing cute
+   IDEA the clubhouse guest book: who has a key, who is in right now, what they played
+   PICTURE a felt-green header strip, then white ledger cards with rows of names, codes and times
+   COLOUR pale felt #eef3f0 ground, felt green #1d5640 header, white cards, ink #101412, sunflower #ffd23f for primary actions, live green #1f9d55
+   TYPE Black Han Sans for headings + Noto Sans KR text
+   LAYOUT laptop: stats row, then invites (left) and people + activity (right); phone: one column */
+:root{color-scheme:light;--bg:#eef3f0;--felt:#1d5640;--ink:#101412;--paper:#fff;--mute:#5c6660;--line:#dbe3de;--sun:#ffd23f;--live:#1f9d55;--warn:#a3201a}
+:root[data-theme=dark],:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 'Noto Sans KR',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:400;line-height:1.1;margin:0}
+p{margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.top{background:var(--felt);color:#fff;padding:14px max(4vw,16px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:26px;margin-right:auto}
+.pill{font-size:13px;border:1px solid #ffffff55;border-radius:999px;padding:4px 10px;color:#fff;text-decoration:none;white-space:nowrap}
+.wrap{max-width:1200px;margin:0 auto;padding:22px max(4vw,16px) 60px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h2{font-size:22px;margin-bottom:12px;display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.panel h2 span{font-family:'Noto Sans KR',sans-serif;font-size:13px;color:var(--mute)}
+.hint{font-size:14px;color:var(--mute)}
+.btn{min-height:42px;padding:0 14px;border-radius:11px;border:2px solid var(--ink);background:#fff;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--sun);box-shadow:0 3px 0 var(--ink)}
+.btn.sm{min-height:34px;font-size:13px;padding:0 10px;border-width:1px}
+.btn.danger{border-color:var(--warn);color:var(--warn)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input{font:16px 'Noto Sans KR',sans-serif;min-height:46px;border:2px solid #c4cfc8;border-radius:11px;padding:0 12px;width:100%;background:#fff;color:var(--ink)}
+input:focus{border-color:var(--ink);outline:none}
+.msg{margin-top:10px;font-size:14px;color:var(--warn);background:#fdecea;border:1px solid #f3c6c2;border-radius:10px;padding:8px 12px}
+.ok{font-size:14px;color:#0f5a2c;background:#e3f6ea;border:1px solid #b6e2c5;border-radius:10px;padding:8px 12px}
+.center{max-width:480px;margin:40px auto}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat b{display:block;font-family:'Black Han Sans',sans-serif;font-weight:400;font-size:34px;line-height:1.1}
+.stat span{font-size:13px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
+.col{display:grid;gap:18px}
+.made{margin-top:14px;background:#fff8d6;border:2px solid var(--ink);border-radius:14px;padding:14px;display:grid;gap:8px}
+.made .code{font-family:'Black Han Sans',sans-serif;font-size:36px;letter-spacing:.12em;line-height:1}
+.made .link{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.item.off{background:#f6f6f6;opacity:.75}
+.item .nm{font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.item .sub{font-size:13px;color:var(--mute);grid-column:1}
+.item .acts{grid-row:1/span 2;grid-column:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;font-size:14px;background:#eef3f0;border-radius:6px;padding:1px 7px}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#eef3f0;color:var(--mute);white-space:nowrap}
+.tag.on{background:var(--live);color:#fff}
+.tag.cut{background:#fdecea;color:var(--warn)}
+.dot{width:10px;height:10px;border-radius:50%;background:#c4cfc8;flex:none}
+.dot.on{background:var(--live);box-shadow:0 0 0 3px #1f9d5533}
+.feed{list-style:none;margin:0;padding:0;display:grid;max-height:520px;overflow:auto}
+.feed li{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.feed time{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.feed b{font-weight:700}
+.empty{font-size:14px;color:var(--mute);padding:8px 0}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.item{grid-template-columns:minmax(0,1fr)}.item .acts{grid-row:auto;grid-column:1;justify-content:flex-start}}
+</style>
+</head>
+<body>
+<div id="app"><main class="wrap"><p class="hint">불러오는 중…</p></main></div>
+<script>
+{
+const GAME={hub:'보겜 월드 첫 화면',hiddenword:'히든 워드',party:'히든 워드 한 화면',hotel:'호텔 체인 M&A',tiki:'티키 타워',onemore:'한 번만 더'};
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ONLINE=4*60*1000;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rid=n=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,x=>ALPH[x%ALPH.length]).join('')};
+const ago=t=>{if(!t)return '—';const d=Date.now()-t;if(d<60e3)return '방금';if(d<3600e3)return Math.floor(d/60e3)+'분 전';if(d<86400e3)return Math.floor(d/3600e3)+'시간 전';const x=new Date(t);return `${x.getMonth()+1}월 ${x.getDate()}일`};
+const stamp=t=>{const x=new Date(t),p=n=>String(n).padStart(2,'0');return `${p(x.getMonth()+1)}.${p(x.getDate())} ${p(x.getHours())}:${p(x.getMinutes())}`};
+const hubUrl=()=>new URL('../',location.href).href;
+const inviteLink=c=>hubUrl()+'?invite='+c;
+const inviteMsg=(c,l)=>`${l?l+'! ':''}노코멘트 보겜 월드 초대장이야 🎲\n${inviteLink(c)}\n처음 열 때 코드가 자동으로 확인되고, 그다음부턴 그 폰에서 바로 열려. (코드: ${c})`;
+let F=null,phase='load',msg='',busy=false,INV={},MEM={},ACT=[],made=null,copied='',armed='',unsubs=[],listenErr='';
+
+const label=uid=>{const m=MEM[uid];if(m){const l=INV[m.code]&&INV[m.code].label;return l||m.code}if(F&&uid===F.user.uid)return '나 (관리자)';return '관리자 기기'};
+const who=uid=>{const m=MEM[uid],l=label(uid);return m&&m.name&&m.name!==l?`${l} (${m.name})`:l};
+function listen(){
+  const {fs,store}=F;unsubs.forEach(u=>u());unsubs=[];
+  const err=e=>{listenErr=e&&e.code==='permission-denied'?'관리자 권한으로 목록을 못 읽고 있어요. Firebase 보안 규칙이 새 버전인지 확인해 주세요.':'연결이 불안정해요. 새로고침해 보세요.';render()};
+  unsubs.push(fs.onSnapshot(fs.collection(store,'invites'),q=>{const o={};q.docs.forEach(d=>{o[d.id]=d.data()});INV=o;render()},err));
+  unsubs.push(fs.onSnapshot(fs.collection(store,'members'),q=>{const o={};q.docs.forEach(d=>{o[d.id]=d.data()});MEM=o;render()},err));
+  unsubs.push(fs.onSnapshot(fs.query(fs.collection(store,'activity'),fs.orderBy('at','desc'),fs.limit(150)),q=>{ACT=q.docs.map(d=>({id:d.id,...d.data()}));render()},err));
+}
+async function login(pw){
+  pw=String(pw||'').trim();if(!pw){msg='비밀번호를 입력하세요.';return render()}
+  busy=true;msg='';render();
+  try{await F.fs.setDoc(F.fs.doc(F.store,'admins/'+F.user.uid),{key:pw,at:Date.now()});phase='dash';listen()}
+  catch(e){msg=e.code==='permission-denied'?'비밀번호가 맞지 않아요. (또는 Firebase 보안 규칙이 아직 새 버전이 아니에요.)':'연결이 불안정해요. 잠시 후 다시 해 주세요.'}
+  busy=false;render();
+}
+async function makeInvite(lbl){
+  lbl=String(lbl||'').trim().slice(0,20);if(!lbl){msg='누구에게 줄 코드인지 이름을 적어 주세요.';return render()}
+  busy=true;msg='';render();
+  try{let c=null;for(let i=0;i<5&&!c;i++){const t=rid(8);if(!(await F.fs.getDoc(F.fs.doc(F.store,'invites/'+t))).exists())c=t}
+    await F.fs.setDoc(F.fs.doc(F.store,'invites/'+c),{label:lbl,active:true,created:Date.now()});made={code:c,label:lbl};
+    const el=$('#lblIn');if(el)el.value='';
+  }catch(e){msg='코드를 만들지 못했어요. 연결 상태를 확인해 주세요.'}
+  busy=false;render();
+}
+async function setInvite(code,on){
+  const {fs,store}=F,b=fs.writeBatch(store);
+  b.update(fs.doc(store,'invites/'+code),{active:on});
+  Object.keys(MEM).filter(u=>MEM[u].code===code).forEach(u=>b.update(fs.doc(store,'members/'+u),{active:on}));
+  try{await b.commit()}catch(e){msg='바꾸지 못했어요. 다시 해 주세요.';render()}
+}
+async function setMember(uid,on){try{await F.fs.updateDoc(F.fs.doc(F.store,'members/'+uid),{active:on})}catch(e){msg='바꾸지 못했어요.';render()}}
+async function cleanOld(){
+  const {fs,store}=F,cut=Date.now()-30*86400e3;busy=true;render();
+  try{const q=await fs.getDocs(fs.query(fs.collection(store,'activity'),fs.where('at','<',cut),fs.limit(400)));const b=fs.writeBatch(store);q.docs.forEach(d=>b.delete(d.ref));await b.commit();msg=q.size?`오래된 기록 ${q.size}개를 지웠어요.`:'지울 30일 지난 기록이 없어요.'}
+  catch(e){msg='지우지 못했어요.'}
+  busy=false;render();
+}
+function copy(text,key){try{navigator.clipboard.writeText(text).then(()=>{copied=key;render();setTimeout(()=>{if(copied===key){copied='';render()}},1800)}).catch(()=>{msg='복사가 막혀 있어요. 직접 길게 눌러 복사해 주세요.';render()})}catch(e){}}
+const arm=a=>{armed=a;render();setTimeout(()=>{if(armed===a){armed='';render()}},3000)};
+
+/* ---------- views ---------- */
+const head=()=>`<header class="top"><h1>보겜 월드 관리실</h1><a class="pill" href="../">← 보겜 월드</a></header>`;
+const M=()=>msg?`<p class="${/지웠어요|없어요/.test(msg)?'ok':'msg'}" role="status" style="margin-top:10px">${esc(msg)}</p>`:'';
+function vSetup(){return `<main class="wrap"><section class="panel center"><h2>입장 설정이 아직이에요</h2><p class="hint">Firebase 콘솔 → 보안 → Authentication → 로그인 방법에서 ‘익명’을 사용 설정해 주세요. 끝나면 이 페이지를 새로고침하세요.</p><p class="hint" style="margin-top:8px">${esc(F&&F.setupErr||'')}</p></section></main>`}
+function vLogin(){return `<main class="wrap"><section class="panel center"><h2>관리자 확인</h2><p class="hint" style="margin-bottom:12px">관리자 비밀번호를 한 번 입력하면 이 기기는 관리자로 기억돼요. 관리자 기기는 초대 코드 없이 게임도 할 수 있어요.</p>
+  <form class="row2" data-form="login"><input id="pwIn" type="password" autocomplete="current-password" placeholder="관리자 비밀번호" aria-label="관리자 비밀번호"><button class="btn primary" ${busy?'disabled':''}>${busy?'확인 중…':'들어가기'}</button></form>${M()}</section></main>`}
+function vDash(){
+  const now=Date.now(),mems=Object.entries(MEM).sort((a,b)=>(b[1].seen||0)-(a[1].seen||0)),invs=Object.entries(INV).sort((a,b)=>(b[1].created||0)-(a[1].created||0));
+  const online=mems.filter(([,m])=>m.active&&now-(m.seen||0)<ONLINE).length,today=mems.filter(([,m])=>now-(m.seen||0)<86400e3).length;
+  const plays=ACT.filter(a=>a.kind!=='visit'&&now-a.at<86400e3).length;
+  const madeBox=made?`<div class="made"><span class="hint">${esc(made.label)}에게 보낼 코드</span><span class="code">${made.code}</span><span class="link">${esc(inviteLink(made.code))}</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" data-act="copyMsg" data-v="${made.code}">${copied==='m'+made.code?'복사했어요':'초대 메시지 복사'}</button><button class="btn sm" data-act="copyLink" data-v="${made.code}">${copied==='l'+made.code?'복사했어요':'링크만 복사'}</button></div>
+    <p class="hint">카톡으로 이 메시지를 보내면 친구가 링크를 열 때 코드가 자동으로 확인돼요.</p></div>`:'';
+  const invList=invs.length?invs.map(([c,v])=>{const devs=mems.filter(([,m])=>m.code===c),seen=Math.max(0,...devs.map(([,m])=>m.seen||0)),on=devs.some(([,m])=>m.active&&now-(m.seen||0)<ONLINE);
+    return `<li class="item ${v.active?'':'off'}"><span class="nm"><span class="dot ${on?'on':''}"></span>${esc(v.label)} <span class="mono">${c}</span>${v.active?'':'<span class="tag cut">끊김</span>'}</span>
+     <span class="sub">기기 ${devs.length}대 · 마지막 접속 ${seen?ago(seen):'아직 안 들어옴'}</span>
+     <span class="acts"><button class="btn sm" data-act="copyMsg" data-v="${c}">${copied==='m'+c?'복사했어요':'초대 메시지'}</button>${v.active?`<button class="btn sm danger" data-act="cutInv" data-v="${c}">${armed==='i'+c?'정말 끊을까요?':'끊기'}</button>`:`<button class="btn sm" data-act="openInv" data-v="${c}">다시 열기</button>`}</span></li>`}).join(''):'<p class="empty">아직 만든 코드가 없어요. 위에서 친구 이름을 적고 만들어 보세요.</p>';
+  const memList=mems.length?mems.map(([u,m])=>{const on=m.active&&now-(m.seen||0)<ONLINE,g=m.last&&GAME[m.last.game];
+    return `<li class="item ${m.active?'':'off'}"><span class="nm"><span class="dot ${on?'on':''}"></span>${esc(who(u))}${on?'<span class="tag on">접속 중</span>':''}${m.active?'':'<span class="tag cut">끊김</span>'}</span>
+     <span class="sub">${esc(m.dev||'')} · 마지막 접속 ${ago(m.seen)} · 방문 ${m.visits||1}번${g?` · 최근 ${esc(g)} 방 ${esc(m.last.room)}`:''}</span>
+     <span class="acts">${m.active?`<button class="btn sm danger" data-act="cutMem" data-v="${u}">${armed==='m'+u?'정말 끊을까요?':'이 기기 끊기'}</button>`:`<button class="btn sm" data-act="openMem" data-v="${u}">다시 열기</button>`}</span></li>`}).join(''):'<p class="empty">아직 초대 코드로 들어온 기기가 없어요.</p>';
+  const feed=ACT.length?ACT.map(a=>{const g=GAME[a.game]||a.game,what=a.kind==='create'?`${g} 방 <span class="mono">${esc(a.room)}</span> 만듦`:a.kind==='join'?`${g} 방 <span class="mono">${esc(a.room)}</span> 참여`:`${g} 접속`;
+    return `<li><time>${stamp(a.at)}</time><span><b>${esc(who(a.uid))}</b> · ${what}</span></li>`}).join(''):'<p class="empty">아직 기록이 없어요.</p>';
+  return `<main class="wrap">${listenErr?`<p class="msg" style="margin:0 0 16px">${esc(listenErr)}</p>`:''}
+   <div class="stats"><div class="stat"><b>${online}</b><span>지금 접속 중 (4분 안)</span></div><div class="stat"><b>${today}</b><span>오늘 들어온 기기</span></div><div class="stat"><b>${plays}</b><span>오늘 방 만들기·참여</span></div><div class="stat"><b>${invs.filter(([,v])=>v.active).length}</b><span>살아 있는 초대 코드</span></div></div>
+   <div class="grid"><div class="col">
+    <section class="panel"><h2>초대 코드 만들기</h2><p class="hint" style="margin-bottom:10px">친구마다 코드를 따로 만들면 누가 들어왔는지 이름으로 보이고, 한 사람만 골라서 끊을 수 있어요.</p>
+     <form class="row2" data-form="make"><input id="lblIn" maxlength="20" placeholder="누구에게 줄 코드? 예: 민지" aria-label="초대할 사람 이름" autocomplete="off"><button class="btn primary" ${busy?'disabled':''}>코드 만들기</button></form>${M()}${madeBox}</section>
+    <section class="panel"><h2>초대 코드 <span>${invs.length}개</span></h2><ul class="list">${invList}</ul>
+     <p class="hint" style="margin-top:10px">‘끊기’를 누르면 그 코드로 들어온 기기 전부가 바로 못 들어와요. 코드를 받은 사람이 다른 사람에게 넘겼다면 기기 수로 보여요.</p></section>
+   </div><div class="col">
+    <section class="panel"><h2>들어온 사람 <span>기기 ${mems.length}대</span></h2><ul class="list">${memList}</ul></section>
+    <section class="panel"><h2>최근 활동 <span>최근 150개</span></h2><ul class="feed">${feed}</ul>
+     <div style="margin-top:12px"><button class="btn sm" data-act="clean" ${busy?'disabled':''}>30일 지난 기록 지우기</button></div></section>
+   </div></div></main>`;
+}
+function render(){
+  const ae=document.activeElement,keep=[...document.querySelectorAll('#app input[id]')].map(el=>({id:el.id,v:el.value,f:el===ae}));
+  const v=phase==='setup'?vSetup():phase==='login'?vLogin():phase==='dash'?vDash():`<main class="wrap"><p class="hint">불러오는 중…</p>${M()}</main>`;
+  $('#app').innerHTML=head()+v;
+  keep.forEach(k=>{const el=document.getElementById(k.id);if(!el)return;el.value=k.v;if(k.f)el.focus()});
+}
+const H={
+  copyMsg(c){copy(inviteMsg(c,INV[c]&&INV[c].label),'m'+c)},
+  copyLink(c){copy(inviteLink(c),'l'+c)},
+  cutInv(c){if(armed!=='i'+c)return arm('i'+c);armed='';setInvite(c,false)},
+  openInv(c){setInvite(c,true)},
+  cutMem(u){if(armed!=='m'+u)return arm('m'+u);armed='';setMember(u,false)},
+  openMem(u){setMember(u,true)},
+  clean(){cleanOld()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.preventDefault();const f=H[b.dataset.act];if(f)f(b.dataset.v)});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.dataset.form==='login')login($('#pwIn').value);else if(f.dataset.form==='make')makeInvite($('#lblIn').value)});
+setInterval(()=>{if(phase==='dash'&&!(document.activeElement&&document.activeElement.tagName==='INPUT'))render()},30000);
+
+const waitBogem=()=>new Promise(r=>{if(window.bogem)return r(window.bogem);const t=setTimeout(()=>r({error:'timeout'}),20000);window.addEventListener('bogem-ready',()=>{clearTimeout(t);r(window.bogem)},{once:true})});
+(async()=>{
+  const b=await waitBogem();
+  F=b.fb||null;
+  if(!F){msg='Firebase에 연결하지 못했어요. 새로고침해 보세요.';phase='load';return render()}
+  if(F.setupErr||!F.user){phase='setup';return render()}
+  try{phase=(await F.fs.getDoc(F.fs.doc(F.store,'admins/'+F.user.uid))).exists()?'dash':'login'}catch(e){phase='login'}
+  if(phase==='dash')listen();
+  render();
+})();
+}
+</script>
+</body>
+</html>
