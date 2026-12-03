@@ -10,7 +10,6 @@
 | `config.js` | 공통 설정: Firebase 설정값, reCAPTCHA 사이트 키, Gemini 모델 |
 | `lib/bogem.js` | 공통 연결 모듈: 초대 코드 입장 + Firestore(방 데이터) + Gemini(AI) + App Check + 접속 기록 |
 | `lib/chat.js` | 공통 방 채팅 (각자 플레이어 문서에 최근 30개 저장) |
-| `hidden-word/` | 히든 워드 온라인, `party.html`은 한 화면 파티 모드 |
 | `hotel-ma/` | 호텔 체인 M&A (어콰이어 규칙) |
 | `tiki/` | 티키 타워 (티키토플 규칙) |
 | `one-more/` | 한 번만 더 (캔트스탑 규칙) |
@@ -18,7 +17,7 @@
 | `yacht/` | 요트 다이스 (세계 게임전집 51 규칙, 3D 주사위·효과음은 코드로 직접 그림·합성) |
 | `admin/` | 관리실 (관리자 비밀번호 필요) |
 
-게임마다 Firestore 컬렉션을 따로 써요 (`hiddenword`, `hotel`, `tiki`, `onemore`, `sparrow`, `yacht`). 새 게임은 새 폴더 + 새 컬렉션 이름 + `index.html`의 `GAMES` 목록에 한 줄 추가.
+게임마다 Firestore 컬렉션을 따로 써요 (`hotel`, `tiki`, `onemore`, `sparrow`, `yacht`; 내린 히든 워드의 옛 방은 `hiddenword`에 남아 있어요). 새 게임은 새 폴더 + 새 컬렉션 이름 + `index.html`의 `GAMES` 목록에 한 줄 추가.
 
 ## 초대받은 사람만 입장
 
