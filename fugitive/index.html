@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>탈주 42</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="../config.js"></script>
+<script src="../lib/chat.js"></script>
+<script type="module" src="../lib/bogem.js"></script>
+<style>
+/* VOICE late-night manhunt radio: terse, tense, a little smug when someone slips away
+   IDEA a line of numbered safehouses running from 0 to the state line at 42; one player hides along it, the other circles numbers on a notepad
+   PICTURE asphalt-dark page, a horizontal escape route of worn paper cards (face down with orange stripes when hidden), a 1–41 notepad grid for the marshal
+   COLOUR asphalt #121419 ground, panels #1c2028, paper #f3ecda cards, fugitive orange #ff7a1a, marshal blue #4c8dff, stamp red #d9332b for a catch, found green #3ecf8e
+   TYPE Black Han Sans numbers/titles + Noto Sans KR text
+   LAYOUT laptop: route across the top, my hand or notepad left, status + log right; phone: route (scrolls sideways), action panel, then status + log */
+:root{color-scheme:dark;--bg:#121419;--paper:#1c2028;--paper2:#16191f;--ink:#eef0f4;--mute:#9aa3b2;--line:#2c323d;--card:#f3ecda;--f:#ff7a1a;--m:#4c8dff;--red:#d9332b;--ok:#3ecf8e;--cw:64px;--ch:88px}
+:root[data-theme=dark],:root[data-theme=light]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 'Noto Sans KR',system-ui,sans-serif;overflow-x:clip;background-image:repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 44px),repeating-linear-gradient(90deg,#ffffff05 0 1px,transparent 1px 44px)}
+h1,h2,h3{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:400;letter-spacing:0;line-height:1.1;margin:0}
+p{margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--f);outline-offset:2px}
+.top{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:10px max(3vw,14px);background:#0b0d11;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-family:'Black Han Sans',sans-serif;font-size:25px;margin-right:auto;line-height:1}
+.brand svg{width:30px;height:30px;flex:none}
+.pill{font-size:13px;border:1px solid #ffffff38;border-radius:999px;padding:4px 10px;white-space:nowrap;color:var(--ink);text-decoration:none;background:transparent;cursor:pointer}
+.pill.f{background:var(--f);border-color:var(--f);color:#2a1000;font-weight:700}
+.pill.m{background:var(--m);border-color:var(--m);color:#04122b;font-weight:700}
+.wrap{max-width:1200px;margin:0 auto;padding:18px max(3vw,14px) 100px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px}
+.panel h2{font-size:24px;margin-bottom:10px}
+.lbl{display:block;font-size:13px;color:var(--mute)}
+.hint{font-size:14px;color:var(--mute)}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #4a5568;background:#262c37;font-weight:700;font-size:15px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled):not(.fp):not(.mp){background:#2f3744}
+.btn.fp:hover:not(:disabled),.btn.mp:hover:not(:disabled){filter:brightness(1.08)}
+.btn.fp{background:var(--f);border-color:var(--f);color:#2a1000;box-shadow:0 3px 0 #a84a08}
+.btn.mp{background:var(--m);border-color:var(--m);color:#04122b;box-shadow:0 3px 0 #2453a8}
+.btn.big{min-height:54px;width:100%;font-size:17px}
+.btn.ghost{background:transparent;font-weight:500}
+.btn.sm{min-height:36px;font-size:13px;padding:0 12px}
+.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+input{font:16px 'Noto Sans KR',sans-serif;min-height:44px;background:#0d0f13;border:1px solid #434b58;color:var(--ink);border-radius:12px;padding:0 12px;width:100%}
+input:focus{border-color:var(--f);outline:none}
+.msg{margin-top:10px;font-size:14px;color:#ffd7d1;background:#4a1a16;border:1px solid #8a2f27;border-radius:10px;padding:8px 12px}
+.wait{background:var(--paper2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
+/* home */
+.hero{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:10px 32px;align-items:end;margin-bottom:22px}
+.hero h1{font-size:clamp(60px,10vw,112px);line-height:.92}
+.hero h1 em{font-style:normal;color:var(--f)}
+.hero .from{display:block;font-family:'Noto Sans KR',sans-serif;font-size:15px;color:var(--mute);margin-top:16px;line-height:1.3}
+.lede{font-size:17px;color:#d5d9e0;max-width:36em}
+.route{list-style:none;margin:0 0 22px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.route li{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--mute)}
+.route b{display:block;font-family:'Black Han Sans',sans-serif;font-weight:400;color:var(--ink);font-size:19px;margin-bottom:2px}
+.homegrid,.lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+.fl{display:block;font-size:13px;color:var(--mute);margin:4px 0 12px}
+.fl input{margin-top:4px}
+.or{margin:18px 0 8px;font-size:13px;color:var(--mute)}
+.joinf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#codeIn{text-transform:uppercase;letter-spacing:.15em}
+.code{font-family:'Black Han Sans',sans-serif;font-size:clamp(56px,9vw,92px);letter-spacing:.08em;line-height:1;margin:6px 0 14px;color:var(--f)}
+.roles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0 14px}
+.role{border:2px solid var(--rc);border-radius:14px;padding:12px;display:grid;gap:8px;background:var(--paper2)}
+.role h3{font-size:22px;color:var(--rc)}
+.role .who{font-weight:700;min-height:26px}
+.role .who.empty{color:var(--mute);font-weight:500}
+.tag{font-size:12px;font-weight:700;color:#111;background:var(--mute);border-radius:5px;padding:1px 6px}
+/* cards */
+.card{position:relative;width:var(--cw);height:var(--ch);border-radius:9px;background:var(--card);color:#1d1a14;display:inline-grid;place-items:center;flex:none;box-shadow:0 3px 0 #0007,inset 0 0 0 1px #00000018;font-family:'Black Han Sans',sans-serif;font-size:calc(var(--cw)*.5);line-height:1;border:0;padding:0}
+.card .fp{position:absolute;right:5px;bottom:4px;display:flex;gap:1px}
+.card .fp svg{width:calc(var(--cw)*.17);height:auto}
+.card .dk{position:absolute;left:6px;top:5px;font:700 10px 'Noto Sans KR',sans-serif;color:#7a705c}
+.card.back{background:repeating-linear-gradient(135deg,#2a2f3a 0 7px,#232832 7px 14px);box-shadow:0 3px 0 #0007,inset 0 0 0 2px var(--f);color:transparent}
+.card.back.peek{color:#ffffffcc;font-size:calc(var(--cw)*.36)}
+.card.rev{box-shadow:0 0 0 3px var(--ok),0 3px 0 #0007}
+.card.start{background:#3a4150;color:#fff}
+.card.goal{background:var(--f);color:#2a1000}
+button.card{cursor:pointer}
+.card.sel{transform:translateY(-10px);box-shadow:0 0 0 3px var(--f),0 6px 0 #0007}
+.card.spr{transform:translateY(-6px);box-shadow:0 0 0 3px #ffd29a,0 6px 0 #0007}
+.card.spr::after{content:'발자국';position:absolute;top:-10px;left:50%;transform:translateX(-50%);font:700 10px 'Noto Sans KR',sans-serif;background:#ffd29a;color:#2a1000;border-radius:999px;padding:0 6px;white-space:nowrap}
+.card.sel::after{content:'은신처';position:absolute;top:-10px;left:50%;transform:translateX(-50%);font:700 10px 'Noto Sans KR',sans-serif;background:var(--f);color:#2a1000;border-radius:999px;padding:0 6px;white-space:nowrap}
+.card.dim{opacity:.45}
+/* route */
+.routebox{background:#0b0d11;border:1px solid var(--line);border-radius:18px;padding:14px 10px 10px}
+.trackwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.routebox h2{font-size:20px;margin:0 4px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.routebox h2 span{font-family:'Noto Sans KR',sans-serif;font-size:13px;color:var(--mute)}
+.track{display:flex;gap:12px;align-items:flex-end;padding:10px 6px 6px;min-width:max-content}
+.stop{display:grid;justify-items:center;gap:6px;position:relative}
+.stop .sp{display:flex;gap:3px;min-height:16px}
+.stop .sp i{width:12px;height:16px;border-radius:3px;background:repeating-linear-gradient(135deg,#2a2f3a 0 3px,#232832 3px 6px);box-shadow:inset 0 0 0 1px #ffd29a88;font-style:normal;font-size:9px;color:#2a1000;display:grid;place-items:center}
+.stop .sp i.open{background:#ffd29a;font-weight:700}
+.stop .ix{font-size:11px;color:var(--mute)}
+.stop.new .card{animation:drop .45s cubic-bezier(.3,1.4,.5,1)}
+@keyframes drop{from{transform:translateY(-30px) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
+.stop.flip .card{animation:flip .6s ease}
+@keyframes flip{0%{transform:rotateY(90deg)}100%{transform:none}}
+.arrow{color:#ffffff33;font-size:20px;align-self:center;margin-bottom:24px}
+.goalhint{display:grid;justify-items:center;gap:6px;opacity:.5}
+/* play layout */
+.game{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:16px}
+.desk{background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:12px}
+.desk.turn{border-color:var(--rc);box-shadow:0 0 0 4px color-mix(in srgb,var(--rc) 25%,transparent)}
+.desk h2{font-size:26px}
+.hand{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px}
+.need{font-size:15px;font-weight:700}
+.need.bad{color:#ffb4a8}.need.good{color:var(--ok)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts .btn{flex:1 1 140px}
+.decks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.deck{border-radius:14px;border:2px solid #4a5568;background:repeating-linear-gradient(135deg,#2a2f3a 0 8px,#232832 8px 16px);min-height:86px;display:grid;place-items:center;align-content:center;gap:2px;cursor:pointer;color:#fff;padding:6px}
+.deck b{font-family:'Black Han Sans',sans-serif;font-weight:400;font-size:20px}
+.deck small{font-size:12px;color:#c9ced8}
+.deck:disabled{opacity:.35;cursor:not-allowed}
+.deck:not(:disabled):hover{border-color:var(--rc)}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.num{position:relative;min-height:42px;border-radius:9px;border:1px solid #3a4250;background:#232832;font-family:'Black Han Sans',sans-serif;font-size:18px;cursor:pointer;padding:0}
+.num.sel{background:var(--m);border-color:var(--m);color:#04122b}
+.num.found{background:var(--ok);border-color:var(--ok);color:#06281a;cursor:default}
+.num.mine{background:#2b3038;color:#5d6574;text-decoration:line-through;cursor:default}
+.num.miss{color:#ff8a7a}
+.num.miss::after{content:'✕';position:absolute;right:3px;top:0;font:700 10px 'Noto Sans KR',sans-serif;color:#ff8a7a}
+.num.note-q{box-shadow:inset 0 0 0 2px #ffd29a}
+.num.note-x{color:#5d6574}
+.num.note-x::before{content:'';position:absolute;left:18%;right:18%;top:50%;height:2px;background:#5d6574;transform:rotate(-30deg)}
+.seg{display:inline-flex;border:1px solid #4a5568;border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 14px;font-size:14px;font-weight:700;cursor:pointer;color:var(--mute)}
+.seg button.on{background:var(--m);color:#04122b}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mute);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px}
+.side{display:grid;gap:14px}
+.who2{display:grid;gap:8px}
+.wrow{display:flex;align-items:center;gap:10px;background:var(--paper2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:700}
+.wrow .rl{font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;color:#111;background:var(--rc)}
+.wrow .ct{margin-left:auto;font-size:13px;color:var(--mute);font-weight:500;white-space:nowrap}
+.wrow.now{border-color:var(--rc)}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:260px;overflow:auto;font-size:14px}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+.banner{border-radius:18px;padding:18px;display:grid;gap:8px;border:2px solid var(--rc);background:color-mix(in srgb,var(--rc) 14%,var(--paper))}
+.banner h2{font-size:clamp(36px,7vw,64px);color:var(--rc)}
+.stamp{display:inline-block;transform:rotate(-8deg);border:4px solid var(--red);color:var(--red);font-family:'Black Han Sans',sans-serif;font-size:28px;padding:2px 14px;border-radius:8px;animation:stamp .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes stamp{from{transform:rotate(-8deg) scale(2.2);opacity:0}to{transform:rotate(-8deg) scale(1);opacity:1}}
+.manhunt{background:#3a0f0c;border:2px solid var(--red);border-radius:14px;padding:12px;font-weight:700;color:#ffd7d1}
+.f{--rc:var(--f)}.m{--rc:var(--m)}
+@media(max-width:900px){.game{grid-template-columns:minmax(0,1fr)}.homegrid,.lobby,.hero{grid-template-columns:minmax(0,1fr)}.route{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:600px){
+ :root{--cw:52px;--ch:72px}
+ .wrap{padding-top:12px}.bk{display:none}.brand{font-size:21px}.rm{display:none}
+ .route{grid-template-columns:minmax(0,1fr)}
+ main.home{display:flex;flex-direction:column;gap:18px}main.home .hero,main.home .route{margin:0}main.home .route{order:3}
+ .desk{padding:12px;gap:10px}.desk h2{font-size:22px}
+ .grid{gap:4px}.num{min-height:38px;font-size:16px}
+ .track{gap:8px}
+}
+@media(prefers-reduced-motion:reduce){.stop.new .card,.stop.flip .card,.stamp{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+{
+/* ---------- rules engine (pure; mutates the game object it is given) ---------- */
+const FP=n=>(n>=4&&n<=41&&n%3===2)?2:1;
+const DECKS={a:[4,14],b:[15,28],c:[29,41]};
+const DNAME={a:'4~14',b:'15~28',c:'29~41'};
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+function shuffle(a){a=a.slice();const u=new Uint32Array(a.length);crypto.getRandomValues(u);for(let i=a.length-1;i>0;i--){const j=u[i]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+const nmG=(g,p)=>String((g.names&&g.names[p])||'플레이어').slice(0,10);
+const RN={f:'도망자',m:'보안관'};
+function L(g,s){g.log.unshift(s);if(g.log.length>90)g.log.length=90}
+const lastHide=g=>g.row[g.row.length-1].n;
+const hiddenCount=g=>g.row.filter((h,i)=>i>0&&!h.rev&&h.n!==42).length;
+const maxRevealed=g=>Math.max(0,...g.row.filter(h=>h.rev&&h.n!==42).map(h=>h.n));
+function setupGame(g,fpid,mpid,names){
+  const da=shuffle(range(4,14)),db=shuffle(range(15,28)),dc=shuffle(range(29,41));
+  const fh=[1,2,3,42,...da.splice(0,3),...db.splice(0,2)].sort((a,b)=>a-b);
+  Object.assign(g,{phase:'play',roles:{f:fpid,m:mpid},names,decks:{a:da,b:db,c:dc},hand:{f:fh,m:[]},row:[{n:0,sp:[],rev:true}],
+    turn:'f',step:'act',firstF:true,firstM:true,placed:0,drawn:0,guesses:[],misses:[],log:[],winner:null,manhunt:false,ev:null,nturn:1});
+  L(g,`게임 시작 · 도망자 ${nmG(g,fpid)} vs 보안관 ${nmG(g,mpid)}`);
+}
+function draw(g,who,d){
+  if(g.phase!=='play'||g.turn!==who||g.step!=='draw')return '지금은 카드를 뽑을 수 없어요';
+  if(!DECKS[d]||!g.decks[d].length)return '그 덱은 비었어요';
+  const c=g.decks[d].shift();g.hand[who].push(c);g.hand[who].sort((a,b)=>a-b);g.drawn++;
+  L(g,`${RN[who]}: ${DNAME[d]} 덱에서 1장 뽑음`);
+  const need=who==='m'&&g.firstM?2:1;
+  if(g.drawn>=need||!['a','b','c'].some(k=>g.decks[k].length))g.step=who==='m'?'guess':'act';
+  return true;
+}
+function place(g,n,sp){
+  if(g.phase!=='play'||g.turn!=='f'||g.step!=='act')return '지금은 은신처를 놓을 수 없어요';
+  sp=(sp||[]).map(Number);const h=g.hand.f;
+  if(!h.includes(n))return '손에 없는 카드예요';
+  if(sp.includes(42))return '42는 발자국 카드로 쓸 수 없어요';
+  if(sp.includes(n)||new Set(sp).size!==sp.length||!sp.every(x=>h.includes(x)))return '발자국 카드를 다시 골라 주세요';
+  const last=lastHide(g);if(n<=last)return `직전 은신처(${last})보다 큰 숫자만 놓을 수 있어요`;
+  const need=n-last-3,have=sp.reduce((a,x)=>a+FP(x),0);
+  if(need>0&&have<need)return `발자국이 ${need} 필요해요 (지금 ${have})`;
+  g.hand.f=h.filter(x=>x!==n&&!sp.includes(x));
+  g.row.push({n,sp:sp.slice().sort((a,b)=>a-b),rev:n===42});g.placed++;
+  g.ev={k:'place',i:g.row.length-1};
+  if(n===42){
+    L(g,`도망자: 42에 도착!${sp.length?` (발자국 카드 ${sp.length}장)`:''}`);
+    if(maxRevealed(g)>=30||!hiddenCount(g)){g.phase='end';g.winner='f';L(g,'도망자 탈출 성공!');return true}
+    g.manhunt=true;g.turn='m';g.step='guess';L(g,'공개된 은신처가 모두 29 이하라 추격전이 시작돼요! 보안관이 하나씩 추측해요');return true;
+  }
+  L(g,`도망자: 은신처 1곳 놓음${sp.length?` (발자국 카드 ${sp.length}장)`:''}`);
+  if(!(g.firstF&&g.placed<2))endTurn(g);
+  return true;
+}
+function passTurn(g){
+  if(g.phase!=='play'||g.turn!=='f'||g.step!=='act')return '지금은 넘길 수 없어요';
+  if(g.firstF&&g.placed===0)return '첫 차례엔 은신처를 1~2곳 놓아야 해요';
+  if(g.firstF){endTurn(g);return true}
+  const d=['a','b','c'].find(k=>g.decks[k].length);
+  if(d){const c=g.decks[d].shift();g.hand.f.push(c);g.hand.f.sort((a,b)=>a-b)}
+  L(g,`도망자: 패스${d?` (가장 낮은 ${DNAME[d]} 덱에서 1장 더)`:''}`);
+  endTurn(g);return true;
+}
+function endTurn(g){
+  if(g.turn==='f'){g.firstF=false;g.turn='m';g.drawn=0;g.step=['a','b','c'].some(k=>g.decks[k].length)?'draw':'guess'}
+  else{g.firstM=false;g.turn='f';g.drawn=0;g.placed=0;g.nturn++;g.step=['a','b','c'].some(k=>g.decks[k].length)?'draw':'act'}
+}
+function guess(g,nums){
+  if(g.phase!=='play'||g.turn!=='m'||g.step!=='guess')return '지금은 추측할 수 없어요';
+  nums=[...new Set((nums||[]).map(Number))].sort((a,b)=>a-b);
+  if(!nums.length||nums.some(x=>!(x>=1&&x<=41)))return '1~41 사이 숫자를 고르세요';
+  if(nums.some(x=>g.row.some(h=>h.rev&&h.n===x)))return '이미 공개된 은신처예요';
+  if(g.manhunt&&nums.length!==1)return '추격전에서는 하나씩만 추측해요';
+  const idx=nums.map(x=>g.row.findIndex((h,i)=>i>0&&!h.rev&&h.n===x));
+  const hit=idx.every(i=>i>0);
+  g.guesses.push({nums,hit,t:g.nturn});
+  if(hit){idx.forEach(i=>{g.row[i].rev=true});g.ev={k:'found',is:idx};L(g,`보안관: ${nums.join(', ')} → 찾았다! ${nums.length}곳 공개`)}
+  else{if(nums.length===1)g.misses.push(nums[0]);g.ev={k:'miss',nums};L(g,`보안관: ${nums.join(', ')} → ${nums.length>1?'틀린 숫자가 있어서 아무것도 공개 안 됨':'없음'}`)}
+  if(g.row.length>1&&g.row.slice(1).every(h=>h.rev)){g.phase='end';g.winner='m';L(g,g.manhunt?'추격전 성공! 보안관 검거!':'은신처를 모두 찾았어요. 보안관 검거!');return true}
+  if(g.manhunt){if(!hit){g.phase='end';g.winner='f';L(g,'추격전 실패! 도망자 탈출 성공!')}return true}
+  endTurn(g);return true;
+}
+
+/* ---------- small sounds ---------- */
+const SND=(()=>{let ctx=null;const init=()=>{if(!ctx){try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{})};
+  const tone=(f,t,d,v,type)=>{if(!ctx||ctx.state!=='running')return;const o=ctx.createOscillator(),g=ctx.createGain();o.type=type||'triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d+.02)};
+  const now=()=>ctx?ctx.currentTime:0;
+  return {init,card(){const t=now();tone(320,t,.08,.12,'square');tone(180,t+.02,.1,.1)},found(){const t=now();tone(140,t,.25,.3,'sawtooth');tone(90,t+.05,.35,.25)},miss(){const t=now();tone(520,t,.12,.12);tone(390,t+.12,.2,.1)},win(){const t=now();[392,523,659,784].forEach((f,i)=>tone(f,t+i*.12,.35,.16,'square'))}};})();
+document.addEventListener('pointerdown',()=>SND.init(),{passive:true});
+
+/* ---------- online plumbing ---------- */
+const COL='fugitive';
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const rid=n=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,x=>ALPH[x%ALPH.length]).join('')};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let me={id:LS.get('fg.pid',null),name:LS.get('fg.name',LS.get('yd.name',LS.get('sp.name','')))};
+if(typeof me.id!=='string'||!/^p[a-z0-9]{10}$/.test(me.id)){me.id='p'+rid(10).toLowerCase();LS.set('fg.pid',me.id)}
+let db=null,dbState='wait',prefill='',code=null,G=null,PL={},gLoaded=false,gUnsub=null,pUnsub=null,loadTimer=null;
+let busy=false,msg='',armed='',copied=false,selH=null,selS=[],selG=[],mode='guess',notes={},seenEv=null,ctx='',freshEv=false;
+const gref=()=>db.doc(COL+'/'+code);
+const pref=id=>db.doc(COL+'/'+code+'/players/'+id);
+const isHost=()=>!!G&&G.host===me.id;
+const myRole=()=>G&&G.roles?(G.roles.f===me.id?'f':G.roles.m===me.id?'m':null):null;
+const myTurn=()=>!!G&&G.phase==='play'&&myRole()===G.turn;
+const nm=p=>nmG(G,p);
+const lobbyIds=()=>Object.keys(PL).sort((a,b)=>(PL[a].joined||0)-(PL[b].joined||0));
+function dbErr(e){const c=String(e&&e.code||'').replace('firestore/','');msg=c==='permission-denied'?'서버가 막고 있어요. 초대받은 기기인지 확인해 주세요.':c==='resource-exhausted'?'오늘 무료 사용량을 다 썼어요. 내일 다시 해 주세요.':c==='not-found'?'방 정보를 찾을 수 없어요.':c==='unavailable'?'서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.':c==='aborted'?'동시에 눌러서 반영이 안 됐어요. 다시 눌러 주세요.':'연결이 불안정해요. 잠시 후 다시 시도해 주세요.'}
+let wq=Promise.resolve();
+function writeG(fn){
+  wq=wq.then(async()=>{
+    if(!code)return;const r=gref();let err=null;
+    const step=cur=>{if(!cur)return null;const g=clone(cur);if(!g.log)g.log=[];const out=fn(g);if(out!==true){err=typeof out==='string'?out:null;return null}err=null;g.mv=(g.mv||0)+1;return JSON.parse(JSON.stringify(g))};
+    let res=null;if(r.tx)res=await r.tx(step);else{res=step(G);if(res)await r.set(res)}
+    if(err){msg=err;render()}else if(res){msg='';onState(res)}
+  }).catch(e=>{dbErr(e);render()});
+  return wq;
+}
+function onState(g){
+  const prev=G;G=g;
+  if(g&&g.ev&&JSON.stringify(g.ev)!==seenEv&&prev){const k=g.ev.k;if(k==='place')SND.card();else if(k==='found')SND.found();else if(k==='miss')SND.miss()}
+  if(g&&g.phase==='end'&&prev&&prev.phase==='play')SND.win();
+  const ne=g&&g.ev?JSON.stringify(g.ev):null;if(ne!==seenEv)freshEv=true;seenEv=ne;
+  render();freshEv=false;
+}
+function subscribe(c){
+  unsub();code=c;G=null;PL={};gLoaded=false;msg='';seenEv=null;notes=LS.get('fg.notes.'+c,{});LS.set('fg.code',c);
+  loadTimer=setTimeout(()=>{if(!gLoaded){msg='방 정보를 불러오지 못하고 있어요. 연결 상태를 확인해 주세요.';render()}},10000);
+  gUnsub=gref().onSnapshot(s=>{
+    if(!s.metadata||!s.metadata.fromCache)clearTimeout(loadTimer);
+    gLoaded=true;const g=s.exists?s.data():null;
+    if(!g&&!(s.metadata&&s.metadata.fromCache)){leave();msg='그 방은 더 이상 없어요.';return render()}
+    onState(g);
+  },e=>{clearTimeout(loadTimer);dbErr(e);render()});
+  pUnsub=db.collection(COL+'/'+c+'/players').onSnapshot(q=>{const o={};q.docs.forEach(d=>{o[d.id]=d.data()});PL=o;if(!G||G.phase==='lobby')render()},e=>{dbErr(e);render()});
+  if(window.BogemChat)BogemChat.mount({db,base:COL+'/'+c,me,theme:'dark'});
+  render();
+}
+function unsub(){if(window.BogemChat)BogemChat.unmount();if(gUnsub)gUnsub();if(pUnsub)pUnsub();gUnsub=pUnsub=null;clearTimeout(loadTimer)}
+function leave(){if(code&&G&&G.phase==='lobby'){const r=gref();if(r.tx)r.tx(cur=>{if(!cur||cur.phase!=='lobby'||!cur.seat)return null;const g=clone(cur);['f','m'].forEach(k=>{if(g.seat[k]===me.id)g.seat[k]=null});g.mv=(g.mv||0)+1;return g}).catch(()=>{});if(PL[me.id]&&!isHost())pref(me.id).delete().catch(()=>{})}unsub();code=null;G=null;PL={};LS.del('fg.code');msg='';render()}
+function takeName(){const v=String(($('#nameIn')||{}).value||me.name||'').trim().slice(0,10);if(!v){msg='닉네임을 먼저 입력하세요.';render();return false}me.name=v;LS.set('fg.name',v);return true}
+async function joinDoc(c){const r=db.doc(COL+'/'+c+'/players/'+me.id),s=await r.get();if(s.exists)await r.update({name:me.name});else await r.set({name:me.name,joined:Date.now()})}
+async function createRoom(){
+  if(!takeName()||!db)return;busy=true;msg='';render();
+  try{let c=null;for(let i=0;i<4&&!c;i++){const t=rid(5);const s=await db.doc(COL+'/'+t).get();if(!s.exists)c=t}
+    if(!c)throw{code:'unavailable'};
+    await db.doc(COL+'/'+c).set({host:me.id,created:Date.now(),phase:'lobby',seat:{f:me.id,m:null},wins:{},log:[],mv:0});
+    await joinDoc(c);busy=false;subscribe(c);
+  }catch(e){busy=false;dbErr(e);render()}
+}
+async function joinRoom(raw){
+  if(!takeName()||!db)return;const c=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(c.length!==5){msg='방 코드 5자리를 입력하세요.';return render()}
+  busy=true;msg='';render();
+  try{const s=await db.doc(COL+'/'+c).get();if(!s.exists){busy=false;msg='그 코드의 방을 찾을 수 없어요.';return render()}
+    await joinDoc(c);busy=false;subscribe(c);
+  }catch(e){busy=false;dbErr(e);render()}
+}
+
+/* ---------- views ---------- */
+const M=()=>msg?`<p class="msg" role="alert">${esc(msg)}</p>`:'';
+const FOOT='<svg viewBox="0 0 10 16" aria-hidden="true"><ellipse cx="5" cy="10.5" rx="3.6" ry="5" fill="#8a5a2b"/><circle cx="2.2" cy="3.2" r="1.3" fill="#8a5a2b"/><circle cx="4.6" cy="2" r="1.4" fill="#8a5a2b"/><circle cx="7.2" cy="2.8" r="1.3" fill="#8a5a2b"/></svg>';
+const LOGO='<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="6" width="16" height="22" rx="3" fill="#f3ecda" transform="rotate(-10 10 17)"/><text x="5" y="23" font-family="Black Han Sans" font-size="11" fill="#1d1a14" transform="rotate(-10 10 17)">42</text><circle cx="23" cy="11" r="7" fill="none" stroke="#ff7a1a" stroke-width="2.5"/><path d="M28 16l3 3" stroke="#ff7a1a" stroke-width="3" stroke-linecap="round"/></svg>';
+function card(n,o){o=o||{};
+  const cls=`card ${n===0?'start':n===42?'goal':''} ${o.back?'back':''} ${o.peek?'peek':''} ${o.rev?'rev':''} ${o.sel?'sel':''} ${o.spr?'spr':''} ${o.dim?'dim':''}`;
+  const inner=o.back?(o.peek?String(n):''):`${n}${n>0&&n<42||o.fp?`<span class="fp">${FOOT.repeat(FP(n))}</span>`:''}`;
+  const lab=o.back?(o.peek?`숨긴 은신처 ${n}`:'숨겨진 은신처'):`${n}번${n>0&&n<42?`, 발자국 ${FP(n)}`:''}`;
+  return o.act?`<button class="${cls}" data-act="${o.act}" data-v="${n}" aria-label="${lab}" aria-pressed="${!!(o.sel||o.spr)}">${inner}</button>`:`<span class="${cls}" role="img" aria-label="${lab}">${inner}</span>`;
+}
+function top(){
+  const room=code?`<span class="pill rm">방 ${esc(code)}</span>`:'';
+  const r=myRole(),turn=G&&G.phase==='play'?`<span class="pill ${myTurn()?(r==='f'?'f':'m'):''}">${myTurn()?'내 차례':(G.manhunt?'추격전':RN[G.turn]+' 차례')}</span>`:'';
+  const lv=code?`<button class="pill" data-act="leave">${armed==='leave'?'정말 나갈까요?':'나가기'}</button>`:'';
+  return `<header class="top"><div class="brand">${LOGO}탈주 42</div><a class="pill" href="../" aria-label="보겜 월드로 돌아가기">←<span class="bk"> 보겜 월드</span></a>${room}${turn}${lv}</header>`;
+}
+function vHome(){
+  const note=dbState==='nocfg'?'<p class="msg">아직 게임 서버 설정 전이에요.</p>':dbState==='off'?'<p class="msg">게임 서버에 연결할 수 없어요. 잠시 후 새로고침해 주세요.</p>':'';
+  const off=busy||!db;
+  return `<main class="wrap home">
+  <section class="hero"><h1>탈주 <em>42</em><span class="from">도망자 규칙 · 2인 전용</span></h1><p class="lede">한 명은 0번에서 42번 국경까지 은신처를 숨겨 가며 달아나고, 다른 한 명은 숫자를 추리해 은신처를 하나씩 들춰요. 42번에 닿으면 도망자 승리, 은신처를 전부 찾으면 보안관 승리. 한 판 10~20분.</p></section>
+  <ol class="route">
+   <li><b>은신처는 +1~3</b>직전 은신처보다 1~3 큰 숫자를 뒷면으로 놓아요</li>
+   <li><b>발자국으로 점프</b>카드를 밑에 깔면 발자국(+1/+2)만큼 더 멀리. 몇 장 깔았는지는 보안관도 봐요</li>
+   <li><b>보안관 추측</b>숫자 하나 또는 여러 개. 여러 개는 하나라도 틀리면 아무것도 안 열려요</li>
+   <li><b>42와 추격전</b>42를 냈을 때 공개된 은신처가 모두 29 이하면, 보안관의 마지막 추격전</li>
+  </ol>
+  <div class="homegrid">
+   <section class="panel"><h2>방 만들기 · 입장</h2>
+    <label class="fl" for="nameIn">닉네임<input id="nameIn" maxlength="10" value="${esc(me.name)}" placeholder="게임에서 쓸 이름" autocomplete="off"></label>
+    <button class="btn fp big" data-act="create" ${off?'disabled':''}>${busy?'만드는 중…':'새 방 만들기'}</button>
+    <div class="or">또는 친구에게 받은 코드로 입장</div>
+    <form class="joinf" data-form="join"><input id="codeIn" name="c" maxlength="5" placeholder="방 코드 5자리" autocomplete="off" aria-label="방 코드" value="${esc(prefill)}"><button class="btn" ${off?'disabled':''}>입장</button></form>
+    ${note}${M()}
+    <p class="hint" style="margin-top:14px">${prefill?`초대받은 방 코드 ${esc(prefill)}가 입력돼 있어요. 닉네임만 쓰고 입장하세요.`:'친구가 보낸 초대 링크로 열면 코드가 자동으로 들어가요.'}</p>
+   </section>
+   <section class="panel"><h2>카드</h2><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">${card(0)}${card(3)}${card(8)}${card(17)}${card(42)}</div>
+    <p class="hint" style="margin-top:12px">0~42 카드 43장. 오른쪽 아래 발자국이 1개면 +1, 2개면 +2. 덱은 4~14, 15~28, 29~41 세 묶음이고, 도망자는 1·2·3·42와 낮은 덱 카드 5장으로 시작해요. 보안관은 덱에서 뽑은 카드가 손에 쌓이고, 그 숫자는 은신처가 아니라는 걸 알 수 있어요.</p></section>
+  </div></main>`;
+}
+function vLobby(){
+  const s=G.seat||{f:null,m:null},both=s.f&&s.m,watch=lobbyIds().filter(id=>id!==s.f&&id!==s.m);
+  const box=k=>{const p=s[k];return `<div class="role ${k}"><h3>${RN[k]}</h3><span class="who ${p?'':'empty'}">${p?esc(String((PL[p]&&PL[p].name)||'플레이어').slice(0,10))+(p===me.id?' <span class="tag" style="background:var(--rc)">나</span>':''):'빈자리'}</span>
+    <span class="hint">${k==='f'?'0 → 42로 도망. 은신처를 숨겨요':'숫자를 추리해 은신처를 찾아요'}</span>${p!==me.id&&PL[me.id]?`<button class="btn sm" data-act="seat" data-v="${k}">${p?'바꿔 앉기':'여기 앉기'}</button>`:''}</div>`};
+  const wins=G.wins||{};
+  return `<main class="wrap"><div class="lobby">
+   <section class="panel"><span class="lbl">방 코드</span><div class="code">${esc(code)}</div>
+    <button class="btn" data-act="copy">${copied?'복사했어요':'초대 링크 복사'}</button>
+    <p class="hint" style="margin-top:14px">초대 링크를 보내면 친구가 바로 들어와요. 둘이 역할을 하나씩 맡으면 시작할 수 있어요.</p>
+    <p class="hint" style="margin-top:6px;overflow-wrap:anywhere">${esc(inviteUrl())}</p></section>
+   <section class="panel"><h2>역할 고르기</h2><div class="roles">${box('f')}${box('m')}</div>
+    ${PL[me.id]?'':'<button class="btn fp" data-act="join2">이 방에 참여하기</button>'}
+    ${watch.length?`<p class="hint">구경: ${watch.map(id=>esc(String(PL[id].name||'플레이어').slice(0,10))).join(', ')}</p>`:''}
+    ${Object.keys(wins).length?`<p class="hint" style="margin-top:6px">전적: ${Object.keys(wins).map(p=>`${esc(String((PL[p]&&PL[p].name)||(G.names&&G.names[p])||'플레이어').slice(0,10))} ${wins[p]}승`).join(' · ')}</p>`:''}
+    ${isHost()?`<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" data-act="swap" ${s.f||s.m?'':'disabled'}>역할 바꾸기</button><button class="btn fp" style="flex:1" data-act="start" ${both?'':'disabled'}>${both?'게임 시작':'두 역할이 다 차야 시작'}</button></div>`:'<p class="wait" style="margin-top:12px">방장이 시작하면 도망자가 먼저 은신처를 놓아요.</p>'}
+    ${M()}</section></div></main>`;
+}
+function routeHtml(){
+  const g=G,r=myRole(),ev=freshEv?(g.ev||{}):{},showAll=g.phase==='end';
+  const stops=g.row.map((h,i)=>{
+    const peek=r==='f'&&!h.rev,face=h.rev||showAll;
+    const cls=`stop ${ev.k==='place'&&ev.i===i?'new':''} ${ev.k==='found'&&(ev.is||[]).includes(i)?'flip':''}`;
+    const sp=h.sp.length?h.sp.map(x=>`<i class="${face&&h.n!==42?'open':''}">${face&&h.n!==42?x:''}</i>`).join(''):'';
+    return `<div class="${cls}"><div class="sp" aria-label="발자국 카드 ${h.sp.length}장">${sp}</div>${face?card(h.n,{rev:h.rev&&i>0&&h.n!==42}):card(h.n,{back:true,peek})}<span class="ix">${i===0?'출발':`${i}번째`}</span></div>`;
+  }).join('<span class="arrow">›</span>');
+  const left=g.row.filter((h,i)=>i>0&&!h.rev).length;
+  return `<section class="routebox" aria-label="도주 경로"><h2>도주 경로<span>숨은 은신처 ${left}곳 · 공개 ${g.row.filter((h,i)=>i>0&&h.rev).length}곳</span></h2><div class="trackwrap"><div class="track">${stops}${g.row[g.row.length-1].n!==42?`<span class="arrow">›</span><div class="goalhint">${card(42,{dim:true})}<span class="ix">국경</span></div>`:''}</div></div></section>`;
+}
+function fDesk(){
+  const g=G,mine=myTurn(),h=g.hand.f,last=lastHide(g);
+  const head=g.phase==='end'?'남은 손패':mine?(g.step==='draw'?'덱 하나에서 1장 뽑으세요':g.firstF?`첫 차례: 은신처 ${g.placed?'1곳 더 놓거나 끝내기':'1~2곳 놓기'}`:'은신처 1곳 놓기 또는 패스'):`보안관 차례`;
+  let body='';
+  if(mine&&g.step==='draw')body=deckHtml('f');
+  const need=selH!=null?selH-last-3:0,have=selS.reduce((a,x)=>a+FP(x),0),ok=selH!=null&&selH>last&&(need<=0||have>=need);
+  const info=selH!=null?`<p class="need ${ok?'good':'bad'}">${last} → ${selH}${need>0?` · 발자국 ${need} 필요, 지금 ${have}`:' · 발자국 없이 가능'}${selS.length&&need<=0?` · 발자국 카드 ${selS.length}장은 연막용`:''}</p>`:mine&&g.step==='act'?`<p class="hint">놓을 수 있는 숫자: ${last+1}~${last+3} (발자국 카드를 깔면 더 멀리). 은신처 카드를 먼저 누르고, 깔 카드를 더 누르세요.</p>`:'';
+  const acts=mine&&g.step==='act'?`<div class="acts"><button class="btn fp" data-act="place" ${ok?'':'disabled'}>${selH===42?'42에 도착하기!':'은신처 놓기'}</button>${g.firstF&&g.placed?'<button class="btn" data-act="endf">이대로 차례 끝내기</button>':g.firstF?'':`<button class="btn" data-act="pass">${armed==='pass'?'정말 패스? (낮은 덱에서 1장 더)':'패스'}</button>`}${selH!=null||selS.length?'<button class="btn ghost sm" data-act="clear">선택 해제</button>':''}</div>`:'';
+  const hand=`<div class="hand">${h.map(n=>card(n,{act:mine&&g.step==='act'?'tapf':null,sel:selH===n,spr:selS.includes(n),dim:mine&&g.step==='act'&&selH==null&&n<=last})).join('')}</div>`;
+  return `<section class="desk f ${mine?'turn':''}"><h2>${head}</h2>${body}${hand}${info}${acts}${M()}</section>`;
+}
+function deckHtml(who){
+  return `<div class="decks">${['a','b','c'].map(k=>`<button class="deck" data-act="draw" data-v="${k}" ${G.decks[k].length?'':'disabled'}><b>${DNAME[k]}</b><small>${G.decks[k].length}장 남음</small></button>`).join('')}</div>`;
+}
+function mDesk(){
+  const g=G,mine=myTurn(),r=myRole();
+  const head=g.phase==='end'?'수사 메모':g.manhunt?'추격전! 숨은 은신처를 하나씩 맞히세요':mine?(g.step==='draw'?(g.firstM?`덱에서 2장 뽑으세요 (${g.drawn}/2)`:'덱 하나에서 1장 뽑으세요'):'숫자를 골라 추측하세요'):'도망자 차례';
+  const found=new Set(g.row.filter((h,i)=>i>0&&h.rev).map(h=>h.n)),hand=new Set(r==='m'?g.hand.m:[]),miss=new Set(g.misses||[]);
+  const cells=range(1,41).map(n=>{
+    const st=found.has(n)?'found':hand.has(n)?'mine':'',note=notes[n]||'';
+    const can=!st&&mine&&g.step==='guess';
+    return `<button class="num ${st} ${selG.includes(n)?'sel':''} ${miss.has(n)&&!st?'miss':''} ${!st&&note?'note-'+note:''}" data-act="num" data-v="${n}" ${st&&mode==='guess'?'disabled':''} aria-label="${n}${st==='found'?' 찾음':st==='mine'?' 내 손패':''}">${n}</button>`;
+  }).join('');
+  const body=mine&&g.step==='draw'?deckHtml('m'):'';
+  const tools=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="seg"><button class="${mode==='guess'?'on':''}" data-act="mode" data-v="guess">추측 고르기</button><button class="${mode==='note'?'on':''}" data-act="mode" data-v="note">메모</button></span><span class="hint">${mode==='note'?'누를 때마다 의심(노랑) → 아님(줄) → 지우기':g.manhunt?'추격전은 한 번에 하나씩':'여러 개 고르면 한꺼번에 추측'}</span></div>`;
+  const acts=mine&&g.step==='guess'?`<div class="acts"><button class="btn mp" data-act="guess" ${selG.length?'':'disabled'}>${selG.length?`${selG.join(', ')} 추측하기`:'숫자를 고르세요'}</button>${selG.length?'<button class="btn ghost sm" data-act="clearG">선택 해제</button>':''}</div>`:'';
+  const legend=`<div class="legend"><span><i style="background:var(--ok)"></i>찾은 은신처</span><span><i style="background:#2b3038"></i>내 손패(은신처 아님)</span><span><i style="background:#232832;box-shadow:inset 0 0 0 2px #ffd29a"></i>의심</span><span style="color:#ff8a7a">✕ 혼자 추측해서 틀림</span></div>`;
+  return `<section class="desk m ${mine?'turn':''}"><h2>${head}</h2>${g.manhunt?'<p class="manhunt">한 번이라도 틀리면 도망자가 탈출해요. 42 밑에 깐 발자국 카드는 공개되지 않아요.</p>':''}${body}${tools}<div class="grid">${cells}</div>${legend}${acts}${M()}</section>`;
+}
+function sideHtml(){
+  const g=G,w=g.wins||{};
+  const row=k=>{const p=g.roles[k];return `<div class="wrow ${k} ${g.phase==='play'&&g.turn===k?'now':''}"><span class="rl">${RN[k]}</span>${esc(nm(p))}${p===me.id?' (나)':''}<span class="ct">${k==='f'?`손패 ${g.hand.f.length}장`:`손패 ${g.hand.m.length}장`}${w[p]?` · ${w[p]}승`:''}</span></div>`};
+  const mh=myRole()==='m'?`<div class="hand" style="padding-top:4px">${g.hand.m.map(n=>card(n)).join('')||'<span class="hint">아직 없음</span>'}</div>`:'';
+  return `<aside class="side"><section class="panel"><h2 style="font-size:20px">선수</h2><div class="who2">${row('f')}${row('m')}</div>
+    ${myRole()==='m'?`<p class="lbl" style="margin-top:12px">내 손패 (도망자가 못 쓰는 숫자)</p>${mh}`:''}
+    <p class="hint" style="margin-top:10px">덱: 4~14 ${g.decks.a.length}장 · 15~28 ${g.decks.b.length}장 · 29~41 ${g.decks.c.length}장</p></section>
+   <section class="panel"><h2 style="font-size:20px">진행 기록</h2><ol class="log">${g.log.slice(0,50).map(x=>`<li>${esc(x)}</li>`).join('')}</ol></section></aside>`;
+}
+function endHtml(){
+  const g=G,w=g.winner,me2=myRole();
+  return `<section class="banner ${w}"><span class="lbl">${w==='f'?'42번 국경 통과':'모든 은신처 발각'}</span><h2>${w==='f'?'도망자 탈출 성공!':'보안관 검거!'}</h2>${w==='m'?'<span><span class="stamp">검거</span></span>':''}
+   <p class="hint">${esc(nm(g.roles[w]))} 님 승리${me2?(me2===w?' · 내가 이겼어요!':' · 다음엔 꼭!'):''}. 숨어 있던 은신처가 위 경로에 모두 공개됐어요.</p>
+   ${isHost()?'<div class="acts"><button class="btn fp" data-act="again" data-v="swap">역할 바꿔서 한 판 더</button><button class="btn" data-act="again" data-v="same">같은 역할로 한 판 더</button></div>':'<p class="wait">방장이 다음 판을 시작해요.</p>'}${M()}</section>`;
+}
+function vGame(){
+  const g=G,r=myRole();
+  let left='';
+  if(g.phase==='end')left=endHtml()+(r==='f'?fDesk():r==='m'?mDesk():'');
+  else if(r==='f')left=fDesk();
+  else if(r==='m')left=mDesk();
+  else left=`<section class="desk"><h2>구경 중</h2><p class="hint">숨긴 숫자는 보이지 않아요.</p></section>`;
+  return `<main class="wrap">${routeHtml()}<div class="game"><div style="display:grid;gap:14px">${left}</div>${sideHtml()}</div></main>`;
+}
+function view(){
+  if(!code)return vHome();
+  if(!G)return `<main class="wrap"><div class="panel"><h2>방 ${esc(code)} 불러오는 중</h2>${M()}</div></main>`;
+  if(G.phase==='lobby')return vLobby();
+  return vGame();
+}
+function render(){
+  if(G&&G.phase!=='lobby'){const k=(G.mv||0)+'|'+G.turn+'|'+G.step;if(k!==ctx){ctx=k;if(G.hand&&G.hand.f){selS=selS.filter(x=>G.hand.f.includes(x));if(selH!=null&&!G.hand.f.includes(selH))selH=null}selG=selG.filter(n=>!(G.row||[]).some(h=>h.rev&&h.n===n))}}
+  const ae=document.activeElement,keep=[...document.querySelectorAll('#app input[id]')].map(el=>({id:el.id,v:el.value,f:el===ae}));
+  const sx=(document.querySelector('.trackwrap')||{}).scrollLeft;
+  $('#app').innerHTML=top()+view();
+  keep.forEach(k=>{const el=document.getElementById(k.id);if(!el)return;if(k.v!==''||!el.value)el.value=k.v;if(k.f)el.focus()});
+  const rb=document.querySelector('.trackwrap');if(rb){rb.scrollLeft=freshEv&&G&&G.ev&&G.ev.k==='place'?rb.scrollWidth:(sx==null?rb.scrollWidth:sx)}
+}
+const inviteUrl=()=>location.href.split('#')[0].split('?')[0]+'#'+code;
+const arm=a=>{armed=a;render();setTimeout(()=>{if(armed===a){armed='';render()}},3000)};
+const act=fn=>writeG(g=>{const r=g.roles&&(g.roles.f===me.id?'f':g.roles.m===me.id?'m':null);if(!r)return '역할을 맡은 사람만 할 수 있어요';return fn(g,r)});
+
+/* ---------- actions ---------- */
+const H={
+  create(){createRoom()},
+  leave(){if(armed!=='leave')return arm('leave');armed='';leave()},
+  copy(){try{navigator.clipboard.writeText(inviteUrl()).then(()=>{copied=true;render();setTimeout(()=>{copied=false;render()},2000)}).catch(()=>{msg='복사가 막혀 있어요. 코드를 직접 알려 주세요.';render()})}catch(e){}},
+  async join2(){if(!takeName())return;try{await joinDoc(code)}catch(e){dbErr(e);render()}},
+  seat(k){writeG(g=>{if(g.phase!=='lobby')return null;g.seat=g.seat||{f:null,m:null};const o=k==='f'?'m':'f';if(g.seat[k]&&g.seat[k]!==me.id){if(g.seat[o]===me.id){g.seat[o]=g.seat[k];g.seat[k]=me.id;return true}return '이미 누가 앉았어요. 방장이 역할을 바꿀 수 있어요'}if(g.seat[o]===me.id)g.seat[o]=null;g.seat[k]=me.id;return true})},
+  swap(){writeG(g=>{if(g.phase!=='lobby'||g.host!==me.id)return null;const s=g.seat||{};g.seat={f:s.m||null,m:s.f||null};return true})},
+  start(){const names={};lobbyIds().forEach(id=>{names[id]=String(PL[id].name||'플레이어').slice(0,10)});
+    writeG(g=>{if(g.phase!=='lobby'||g.host!==me.id)return null;const s=g.seat||{};if(!s.f||!s.m)return '두 역할이 다 차야 해요';const nm2={[s.f]:names[s.f]||'플레이어',[s.m]:names[s.m]||'플레이어'};setupGame(g,s.f,s.m,nm2);return true})},
+  draw(d){act((g,r)=>draw(g,r,d))},
+  tapf(v){const n=+v;const last=lastHide(G);
+    if(selH===n){selH=null}else if(selS.includes(n)){selS=selS.filter(x=>x!==n)}
+    else if((selH==null||n===42)&&n>last){selH=n}
+    else{selS=selS.concat(n)}
+    render()},
+  clear(){selH=null;selS=[];render()},
+  place(){const n=selH,s=selS.slice();if(n==null)return;act((g,r)=>{if(r!=='f')return '도망자만 놓을 수 있어요';const x=place(g,n,s);if(x===true){selH=null;selS=[]}return x})},
+  endf(){act((g,r)=>r==='f'?passTurn(g):'도망자만 할 수 있어요')},
+  pass(){if(armed!=='pass')return arm('pass');armed='';act((g,r)=>r==='f'?passTurn(g):'도망자만 할 수 있어요')},
+  mode(v){mode=v==='note'?'note':'guess';render()},
+  num(v){const n=+v;
+    if(mode==='note'){const c=notes[n]||'';notes[n]=c===''?'q':c==='q'?'x':'';if(!notes[n])delete notes[n];LS.set('fg.notes.'+code,notes);return render()}
+    if(!myTurn()||G.step!=='guess')return;
+    if(G.manhunt){selG=selG[0]===n?[]:[n]}else selG=selG.includes(n)?selG.filter(x=>x!==n):selG.concat(n).sort((a,b)=>a-b);
+    render()},
+  clearG(){selG=[];render()},
+  guess(){const ns=selG.slice();act((g,r)=>{if(r!=='m')return '보안관만 추측할 수 있어요';const x=guess(g,ns);if(x===true)selG=[];return x})},
+  again(v){writeG(g=>{if(g.phase!=='end'||g.host!==me.id)return null;const w=g.roles[g.winner];g.wins=g.wins||{};g.wins[w]=(g.wins[w]||0)+1;
+    const roles=v==='swap'?{f:g.roles.m,m:g.roles.f}:{f:g.roles.f,m:g.roles.m};const keep={host:g.host,created:g.created,mv:g.mv,wins:g.wins,names:g.names};
+    Object.keys(g).forEach(k=>delete g[k]);Object.assign(g,keep,{phase:'lobby',seat:roles,log:[]});return true});notes={};LS.set('fg.notes.'+code,{})}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.preventDefault();const f=H[b.dataset.act];if(f)f(b.dataset.v)});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.dataset.form==='join')joinRoom(f.c.value)});
+window.addEventListener('hashchange',()=>{const h=decodeURIComponent(location.hash.slice(1)).toUpperCase();if(!code&&/^[A-Z0-9]{5}$/.test(h)){prefill=h;const el=$('#codeIn');if(el)el.value=h;render()}});
+
+render();
+const waitBogem=()=>new Promise(r=>{if(window.bogem)return r(window.bogem);const t=setTimeout(()=>{if(!window.bogemGate)r({db:null,ai:null,error:'timeout'})},15000);window.addEventListener('bogem-gate',()=>clearTimeout(t),{once:true});window.addEventListener('bogem-ready',()=>{clearTimeout(t);r(window.bogem)},{once:true})});
+(async()=>{
+  const h=decodeURIComponent(location.hash.slice(1)).toUpperCase();
+  if(/^[A-Z0-9]{5}$/.test(h))prefill=h;
+  render();
+  const b=await waitBogem();
+  db=b.db||null;dbState=db?'on':(b.error==='nocfg'?'nocfg':'off');
+  const saved=LS.get('fg.code',null);
+  if(db&&typeof saved==='string'&&/^[A-Z0-9]{5}$/.test(saved)&&(!prefill||prefill===saved))subscribe(saved);else render();
+})();
+}
+</script>
+</body>
+</html>

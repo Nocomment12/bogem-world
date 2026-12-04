@@ -15,9 +15,10 @@
 | `one-more/` | 한 번만 더 (캔트스탑 규칙) |
 | `sparrow/` | 참새와 용 (티츄 규칙, 동시 입력은 트랜잭션으로 처리) |
 | `yacht/` | 요트 다이스 (세계 게임전집 51 규칙, 3D 주사위·효과음은 코드로 직접 그림·합성) |
+| `fugitive/` | 탈주 42 (도망자 규칙, 2인 전용 추리 카드 게임) |
 | `admin/` | 관리실 (관리자 비밀번호 필요) |
 
-게임마다 Firestore 컬렉션을 따로 써요 (`hotel`, `tiki`, `onemore`, `sparrow`, `yacht`; 내린 히든 워드의 옛 방은 `hiddenword`에 남아 있어요). 새 게임은 새 폴더 + 새 컬렉션 이름 + `index.html`의 `GAMES` 목록에 한 줄 추가.
+게임마다 Firestore 컬렉션을 따로 써요 (`hotel`, `tiki`, `onemore`, `sparrow`, `yacht`, `fugitive`; 내린 히든 워드의 옛 방은 `hiddenword`에 남아 있어요). 새 게임은 새 폴더 + 새 컬렉션 이름 + `index.html`의 `GAMES` 목록에 한 줄 추가.
 
 ## 초대받은 사람만 입장
 
