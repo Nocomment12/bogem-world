@@ -17,9 +17,17 @@
 | `yacht/` | 요트 다이스 (세계 게임전집 51 규칙, 3D 주사위·효과음은 코드로 직접 그림·합성) |
 | `fugitive/` | 탈주 42 (도망자 규칙, 2인 전용 추리 카드 게임) |
 | `bull66/` | 황소 66 (젝스님트 규칙, 2~10명, 황소봇 포함) |
+| `mystery/` | 편도 티켓 (7인 머더 미스터리: TV 진행 화면 + 심판 조종 화면 + 각자 휴대폰 책자·증거·밀담·투표) |
 | `admin/` | 관리실 (관리자 비밀번호 필요) |
 
-게임마다 Firestore 컬렉션을 따로 써요 (`hotel`, `tiki`, `onemore`, `sparrow`, `yacht`, `fugitive`, `bull`; 내린 히든 워드의 옛 방은 `hiddenword`에 남아 있어요). 새 게임은 새 폴더 + 새 컬렉션 이름 + `index.html`의 `GAMES` 목록에 한 줄 추가.
+게임마다 Firestore 컬렉션을 따로 써요 (`hotel`, `tiki`, `onemore`, `sparrow`, `yacht`, `fugitive`, `bull`, `mm`; 내린 히든 워드의 옛 방은 `hiddenword`에 남아 있어요). 새 게임은 새 폴더 + 새 컬렉션 이름 + `index.html`의 `GAMES` 목록에 한 줄 추가.
+
+## 편도 티켓 (머더 미스터리)
+
+- 한 게임에 화면이 세 가지예요. 심판 휴대폰은 `mystery/?gm`(조종 화면), 노트북은 `mystery/?screen#방코드`(TV에 띄우는 진행 화면), 플레이어는 `mystery/#방코드` 또는 진행 화면의 QR.
+- 시나리오(책자·증거·정답)는 `mystery/scenario.enc.json`에 암호화돼 있고, 심판 기기에서 시나리오 암호를 넣어야 풀려요. 평문 원고와 암호는 이 저장소에 올리지 않아요.
+- 심판 기기가 역할을 배정하면 각자의 책자만 `mm-secret/{방}/roles/{역할}`에 올라가요. 규칙상 본인 기기와 심판만 읽을 수 있고, 투표(`mm-secret/{방}/votes`)도 마찬가지예요.
+- 밀담은 `mm-whisper/{방}/t/{대화}`에 저장되고 두 사람만 읽어요. 진행 화면에는 누가 누구와 밀담 중인지만 보여요.
 
 ## 초대받은 사람만 입장
 
@@ -45,7 +53,14 @@ service cloud.firestore {
          get(/databases/$(database)/documents/members/$(request.auth.uid)).data.active == true));
     }
     function isGame(game) {
-      return game.matches('^[a-z-]{2,20}$') && !(game in ['admins', 'members', 'invites', 'activity']);
+      return game.matches('^[a-z-]{2,20}$') && !(game in ['admins', 'members', 'invites', 'activity', 'mm-secret', 'mm-whisper']);
+    }
+    // 머더 미스터리: 누가 어떤 역할인지 (역할 → 기기 uid)
+    function castOf(room) {
+      return get(/databases/$(database)/documents/mm-secret/$(room)).data.cast;
+    }
+    function isCast(room, role) {
+      return signedIn() && castOf(room).get(role, '') == request.auth.uid;
     }
 
     match /{game}/{code} {
@@ -54,6 +69,36 @@ service cloud.firestore {
         allow list: if isGame(game) && code.matches('^[A-Z0-9]{5}$') && isMember();
         allow get, write: if isGame(game) && pid.matches('^p[a-z0-9]{10}$') && isMember();
       }
+    }
+
+    // 머더 미스터리 비밀 공간: 역할 책자와 투표는 본인과 심판만, 밀담은 두 사람만 읽을 수 있어요
+    match /mm-secret/{room} {
+      allow read: if room.matches('^[A-Z0-9]{5}$') && isMember();
+      allow write: if isAdmin();
+      match /roles/{role} {
+        allow read: if isAdmin() || isCast(room, role);
+        allow write: if isAdmin();
+      }
+      match /votes/{role} {
+        allow read: if isAdmin() || isCast(room, role);
+        allow create, update: if isCast(room, role)
+          && request.resource.data.keys().hasOnly(['to', 'at'])
+          && request.resource.data.to is string;
+        allow delete: if isAdmin();
+      }
+    }
+    match /mm-whisper/{room}/t/{tid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid in resource.data.m);
+      allow create: if isMember() && room.matches('^[A-Z0-9]{5}$')
+        && request.resource.data.m is list && request.resource.data.m.size() == 2
+        && request.resource.data.m[0] == request.auth.uid
+        && request.resource.data.r is list && request.resource.data.r.size() == 2
+        && isCast(room, request.resource.data.r[0])
+        && castOf(room).get(request.resource.data.r[1], '') == request.resource.data.m[1];
+      allow update: if signedIn() && request.auth.uid in resource.data.m
+        && request.resource.data.m == resource.data.m
+        && request.resource.data.r == resource.data.r;
+      allow delete: if isAdmin();
     }
 
     match /admins/{uid} {
