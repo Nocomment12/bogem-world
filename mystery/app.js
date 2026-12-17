@@ -190,10 +190,63 @@
       if (!code) throw { code: 'unavailable' };
       await SEC(code).set({ cast: {}, names: {}, at: now() });
       await R(code).set({ host: uid, created: now(), phase: 'lobby', title: S.title, sub: S.sub, date: S.date, victim: S.victim, roles: S.roles.map(r => ({ id: r.id, name: r.name, g: r.g, color: r.color, motif: r.motif, tag: r.tag })), common: S.common, si: -1, scene: { type: 'lobby', title: S.title }, board: [], spot: null, timer: null, whOpen: false, wh: {}, voted: {}, voteOpen: false, result: null, goals: null, mv: 0 });
-      GM.code = code; LS.set('mm.gmcode', code); GM.marks = {}; LS.set('mm.marks', {});
+      GM.code = code; LS.set('mm.gmcode', code); GM.marks = {}; LS.set('mm.marks', {}); GM.note = '';
+      const prev = LS.get('mm.gmprev', null);
+      if (prev && prev !== code) { LS.del('mm.gmprev'); R(prev).update({ next: code }).catch(() => {}); }
       history.replaceState(null, '', '?gm#' + code);
       GM.busy = false; gmSubscribe();
     } catch (e) { GM.busy = false; GM.msg = errText(e); gmRender(); }
+  }
+  // 처음부터 다시: full이면 입장한 사람·배역까지 비워요
+  async function gmReset(full) {
+    const c = GM.code;
+    if (!window.confirm(full ? '입장한 사람과 배역까지 모두 비우고 같은 방 코드로 처음부터 다시 시작할까요?\n플레이어는 이름을 다시 넣고 들어와야 해요.' : '장면·증거·밀담·투표를 모두 지우고 처음부터 다시 시작할까요?\n입장한 사람과 배역은 그대로 남아요.')) return;
+    GM.busy = true; GM.msg = ''; gmRender();
+    try {
+      const room = GM.room || {};
+      await Promise.all(Object.keys(GM.votes || {}).map(r => VOTE(c, r).delete().catch(() => {})));
+      await Promise.all(Object.keys(room.wh || {}).map(t => WT(c, t).delete().catch(() => {})));
+      if (full) {
+        await Promise.all(Object.keys(GM.sec.cast || {}).map(r => ROLE(c, r).delete().catch(() => {})));
+        await SEC(c).set({ cast: {}, names: {}, at: now() });
+        await Promise.all(Object.keys(GM.players || {}).map(pid => P(c, pid).delete().catch(() => {})));
+      } else {
+        await Promise.all(Object.entries(GM.players || {}).filter(([, p]) => p.opened).map(([pid]) => P(c, pid).update({ opened: false }).catch(() => {})));
+      }
+      await txDoc(R(c), g => {
+        Object.assign(g, { phase: 'lobby', si: -1, scene: { type: 'lobby', title: g.title }, board: [], spot: null, timer: null, whOpen: false, wh: {}, voted: {}, voteOpen: false, result: null, goals: null, ep: (g.ep || 0) + 1 });
+        return true;
+      });
+      GM.marks = {}; LS.set('mm.marks', {}); GM.draft = null; GM.votes = {}; GM.openBk = null;
+      GM.busy = false; GM.tab = full ? 'cast' : 'run';
+      GM.flash = full ? '모두 비웠어요. 플레이어가 다시 들어오면 배역을 나눠 주세요.' : '처음으로 돌아갔어요. 다음 장면을 누르면 다시 시작해요.';
+      gmRender(); window.scrollTo(0, 0);
+      setTimeout(() => { GM.flash = ''; gmRender(); }, 4000);
+    } catch (e) { GM.busy = false; GM.msg = errText(e); gmRender(); }
+  }
+  // 게임 끝내기: 방을 닫고(모두의 화면이 끝 화면으로), 비밀 문서는 지워요
+  async function gmClose() {
+    const c = GM.code;
+    if (!window.confirm(`방 ${c}의 게임을 끝낼까요?\n진행 화면과 플레이어 휴대폰이 모두 끝 화면으로 바뀌고, 이 방은 다시 열 수 없어요.`)) return;
+    GM.busy = true; GM.closing = true; GM.msg = ''; gmRender();
+    try {
+      await txDoc(R(c), g => { g.phase = 'closed'; g.closed = now(); g.timer = null; g.whOpen = false; g.voteOpen = false; g.spot = null; return true; });
+      await Promise.all([
+        ...Object.keys(GM.votes || {}).map(r => VOTE(c, r).delete().catch(() => {})),
+        ...Object.keys((GM.room || {}).wh || {}).map(t => WT(c, t).delete().catch(() => {})),
+        ...Object.keys(GM.sec.cast || {}).map(r => ROLE(c, r).delete().catch(() => {}))
+      ]);
+      GM.closing = false;
+      gmLeave(c, `방 ${c}의 게임을 끝냈어요. 새 방을 만들면 진행 화면이 자동으로 새 방으로 넘어가요.`);
+    } catch (e) { GM.busy = false; GM.closing = false; GM.msg = errText(e); gmRender(); }
+  }
+  function gmLeave(prev, note) {
+    GM.unsub.forEach(u => { try { u(); } catch (e) {} }); GM.unsub = [];
+    if (prev) LS.set('mm.gmprev', prev);
+    GM.code = null; GM.room = null; GM.players = {}; GM.sec = { cast: {}, names: {} }; GM.votes = {}; GM.draft = null;
+    GM.marks = {}; LS.set('mm.marks', {}); LS.del('mm.gmcode'); GM.tab = 'run'; GM.busy = false; GM.msg = ''; GM.note = note || '';
+    history.replaceState(null, '', '?gm');
+    gmRender(); window.scrollTo(0, 0);
   }
   function gmSubscribe() {
     GM.unsub.forEach(u => { try { u(); } catch (e) {} }); GM.unsub = [];
@@ -233,11 +286,12 @@
     if (GM.admin === null) return `<div class="wait"><div class="spin"></div><p>관리자 확인 중…</p></div>`;
     if (!GM.admin) return `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="card"><h2>심판은 보겜 월드 주인만</h2><p style="color:var(--mute);font-size:14px;margin-bottom:12px">관리자 비밀번호를 넣으면 이 기기가 심판 기기가 돼요. 한 번만 하면 돼요.</p><form data-form="admin" style="display:grid;gap:8px"><input type="password" name="pw" placeholder="관리자 비밀번호" autocomplete="current-password" aria-label="관리자 비밀번호"><button class="btn pri big">심판으로 들어가기</button></form>${GM.adminErr ? `<p class="msg">${esc(GM.adminErr)}</p>` : ''}</div></div>`;
     if (!GM.scen) return `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="card"><h2>시나리오 열기</h2><p style="color:var(--mute);font-size:14px;margin-bottom:12px">시나리오는 암호로 잠겨 있어요. 받은 시나리오 암호를 넣으면 이 기기에서만 열려요.</p><form data-form="pass" style="display:grid;gap:8px"><input name="pass" placeholder="시나리오 암호" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="시나리오 암호"><button class="btn pri big" ${GM.busy ? 'disabled' : ''}>${GM.busy ? '여는 중…' : '열기'}</button></form>${GM.passErr ? `<p class="msg">${esc(GM.passErr)}</p>` : ''}</div></div>`;
-    if (!GM.code || GM.room === false) return `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="home-hero"><h1>${esc(GM.scen.title)}</h1><div class="sub">심판 조종 화면</div><p>새 게임 방을 만들면 진행 화면과 플레이어 입장 링크가 생겨요.</p></div><button class="btn pri big" data-act="gm-create" ${GM.busy ? 'disabled' : ''}>${GM.busy ? '만드는 중…' : '새 게임 방 만들기'}</button>${GM.room === false ? '<p class="msg">이전 방을 찾을 수 없어요. 새로 만들어 주세요.</p>' : ''}${GM.msg ? `<p class="msg">${esc(GM.msg)}</p>` : ''}</div>`;
+    if (GM.code && GM.room && GM.room.phase === 'closed' && !GM.closing) { const c = GM.code; setTimeout(() => gmLeave(c, `방 ${c}은(는) 이미 끝난 게임이에요. 새 방을 만들어 주세요.`), 0); }
+    if (!GM.code || GM.room === false || (GM.room && GM.room.phase === 'closed')) return `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="home-hero"><h1>${esc(GM.scen.title)}</h1><div class="sub">심판 조종 화면</div><p>새 게임 방을 만들면 진행 화면과 플레이어 입장 링크가 생겨요.</p></div>${GM.note ? `<p class="msg" style="background:#123222;border-color:#2c6e48;color:#bdf3d1">${esc(GM.note)}</p>` : ''}<button class="btn pri big" data-act="gm-create" ${GM.busy ? 'disabled' : ''}>${GM.busy ? '만드는 중…' : '새 게임 방 만들기'}</button>${GM.room === false ? '<p class="msg">이전 방을 찾을 수 없어요. 새로 만들어 주세요.</p>' : ''}${GM.msg ? `<p class="msg">${esc(GM.msg)}</p>` : ''}</div>`;
     if (!GM.room) return `<div class="wait"><div class="spin"></div><p>방 ${esc(GM.code)} 불러오는 중…</p>${GM.msg ? `<p class="msg">${esc(GM.msg)}</p>` : ''}</div>`;
     const room = GM.room, S = GM.scen, si = room.si == null ? -1 : room.si, sc = room.scene || {};
     const tabs = [['run', '진행'], ['cast', '배역'], ['board', '증거·밀담'], ['ans', '정답']];
-    const hd = `<header class="ph-hd"><div><div class="t">${esc(S.title)} · 심판</div><div class="s">방 ${esc(GM.code)} · ${esc(sceneLabel(sc))}</div></div><span class="tm" data-tm>--:--</span></header>`;
+    const hd = `<header class="ph-hd"><div><div class="t">${esc(S.title)} · 심판</div><div class="s">방 ${esc(GM.code)} · ${esc(sceneLabel(sc))}</div></div><span class="tm" data-tm>--:--</span><button class="btn sm hd-menu" data-act="gm-mgmt" aria-label="방 관리 (처음부터 다시 · 게임 끝내기)">방 관리</button></header>`;
     let body = `<div class="segs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${GM.tab === k}" class="${GM.tab === k ? 'on' : ''}" data-act="gm-tab" data-v="${k}">${l}</button>`).join('')}</div>`;
     if (GM.msg) body += `<p class="msg" role="alert">${esc(GM.msg)}</p>`;
     if (GM.flash) body += `<p class="msg" style="background:#123222;border-color:#2c6e48;color:#bdf3d1">${esc(GM.flash)}</p>`;
@@ -277,7 +331,13 @@
     if (si >= S.scenes.findIndex(s => s.type === 'result') && room.result) {
       h += `<section class="card"><h2>개인 목표 체크</h2><p style="color:var(--mute);font-size:12.5px;margin-bottom:6px">1번 목표는 투표 결과로 자동 판정돼요. 2·3번은 진행을 보고 체크해 주세요. 체크는 '개인 목표' 장면에 반영돼요.</p>${S.roles.filter(r => GM.sec.cast[r.id]).map(r => { const g = S.booklets[r.id].goals, m = GM.marks[r.id] || {}; const auto = goalsResult(room)[r.id][0]; return `<div class="gm-goal"><b>${esc(r.name)}</b><div class="auto">1. ${esc(g[0])} — ${auto ? '달성' : '실패'} (자동)</div>${[1, 2].map(k => `<label><input type="checkbox" data-act="gm-mark" data-v="${r.id}:${k}" ${m[k] ? 'checked' : ''}><span>${k + 1}. ${esc(g[k])}</span></label>`).join('')}</div>`; }).join('')}<button class="btn sm" data-act="gm-pushgoals" style="margin-top:8px">체크한 내용 진행 화면에 반영</button></section>`;
     }
+    const mgmt = `<section class="card gm-mgmt" id="mgmt"><h2>방 관리</h2>
+      <button class="btn" data-act="gm-reset" ${GM.busy ? 'disabled' : ''}>${ico('prev')}<span>처음부터 다시<small>장면·증거·밀담·투표만 지워요. 입장한 사람과 배역은 그대로</small></span></button>
+      <button class="btn" data-act="gm-resetall" ${GM.busy ? 'disabled' : ''}>${ico('stack')}<span>모두 초기화<small>입장한 사람과 배역까지 비워요. 방 코드는 그대로</small></span></button>
+      <button class="btn danger" data-act="gm-close" ${GM.busy ? 'disabled' : ''}>${ico('key')}<span>게임 끝내기<small>방을 닫고 모든 화면을 끝 화면으로. 그다음 새 방을 만들 수 있어요</small></span></button></section>`;
+    if (!next && si >= 0) h = mgmt.replace('class="card gm-mgmt"', 'class="card gm-mgmt hot"') + h;
     h += `<section class="card"><h2>장면 목록</h2><div class="gm-scenes">${S.scenes.map((s, i) => `<button class="${i === si ? 'on' : i < si ? 'past' : ''}" data-act="gm-jump" data-v="${i}"><span>${String(i + 1).padStart(2, '0')}</span><span>${esc(sceneName(s, i))}</span></button>`).join('')}</div></section>`;
+    if (next || si < 0) h += mgmt;
     return h;
   }
   function gmCast(room) {
@@ -331,6 +391,10 @@
   const GMH = {
     'gm-tab': v => { GM.tab = v; GM.msg = ''; gmRender(); window.scrollTo(0, 0); },
     'gm-create': () => gmCreateRoom(),
+    'gm-reset': () => gmReset(false),
+    'gm-resetall': () => gmReset(true),
+    'gm-close': () => gmClose(),
+    'gm-mgmt': () => { if (GM.tab !== 'run') { GM.tab = 'run'; GM.msg = ''; gmRender(); } setTimeout(() => { const el = $('#mgmt'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); },
     'gm-go': v => gmGo(+v),
     'gm-jump': v => { if (confirmJump(+v)) gmGo(+v); },
     'gm-t': v => { if (v === 'toggle' || v === 'reset') gmTimer(v); else gmTimer('add', +v); },
@@ -419,7 +483,13 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
   }
   window.addEventListener('resize', () => { if (MODE === 'scr') fitStage(); });
   function scrStage() {
-    const room = SC.room, s = room.scene || { type: 'lobby' }, el = $('#stage');
+    const room = SC.room, el = $('#stage');
+    if (room.phase === 'closed') {
+      $('#scr').classList.add('full');
+      el.innerHTML = `<div class="st st-closed"><div class="closed-t">CASE CLOSED</div><h1>오늘의 사건은 여기까지</h1><p>함께해 주셔서 고맙습니다.</p><p class="sm">심판이 새 방을 만들면 이 화면이 자동으로 넘어가요.</p></div>`;
+      return;
+    }
+    const s = room.scene || { type: 'lobby' };
     const scr = $('#scr'); scr.classList.toggle('full', !!FULL[s.type] && !(s.type === 'discuss'));
     const roles = room.roles || [];
     const sp = room.spot ? (room.board || []).find(b => b.id === room.spot) : null;
@@ -523,7 +593,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
   function scrUpdate() {
     if (!SC.room || !$('#stage')) return;
     const room = SC.room, s = room.scene || {};
-    const kStage = JSON.stringify([s.i, s.type, room.spot, s.type === 'vote' ? room.voted : 0, s.type === 'lobby' ? [SC.players, SC.sec] : 0, s.type === 'goals' ? room.goals : 0, s.type === 'discuss' ? room.whOpen : 0, s.type === 'result' ? room.result : 0, s.type === 'intro' ? SC.sec.names : 0]);
+    const kStage = JSON.stringify([room.phase === 'closed', room.ep || 0, s.i, s.type, room.spot, s.type === 'vote' ? room.voted : 0, s.type === 'lobby' ? [SC.players, SC.sec] : 0, s.type === 'goals' ? room.goals : 0, s.type === 'discuss' ? room.whOpen : 0, s.type === 'result' ? room.result : 0, s.type === 'intro' ? SC.sec.names : 0]);
     if (SC.keys.stage !== kStage) { SC.keys.stage = kStage; scrStage(); fitStage(); }
     const kRail = JSON.stringify([room.wh, room.whOpen, room.roles && room.roles.length]);
     if (SC.keys.rail !== kRail) { SC.keys.rail = kRail; scrRail(); }
@@ -550,6 +620,22 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
     clue: v => { const c = (SC.room.board || []).find(b => b.id === v); if (!c) return; const o = document.createElement('div'); o.className = 'starter'; o.dataset.act = 'scr-close'; o.innerHTML = `<div style="width:min(46em,90vw);font-size:clamp(13px,1.05vw,26px)">${MM.clueCard(c)}</div>`; $('#scr').appendChild(o); },
     'scr-close': (v, el) => el.remove()
   };
+  function scrSubscribe() {
+    (SC.unsub || []).forEach(u => { try { u(); } catch (e) {} });
+    SC.room = null; SC.sec = { names: {} }; SC.players = {}; SC.keys = {};
+    const c = SC.code;
+    SC.unsub = [
+      R(c).onSnapshot(s => {
+        if (!s.exists) { $('#stage').innerHTML = `<div class="st st-big"><h1>방을 찾을 수 없어요</h1><p>방 코드 ${esc(c)}를 확인해 주세요.</p></div>`; return; }
+        const d = s.data();
+        // 심판이 게임을 끝내고 새 방을 만들면 자동으로 따라가요
+        if (d.phase === 'closed' && /^[A-Z0-9]{5}$/.test(d.next || '') && d.next !== c) { SC.code = d.next; LS.set('mm.scrcode', SC.code); history.replaceState(null, '', '?screen#' + SC.code); return scrSubscribe(); }
+        SC.room = d; scrUpdate();
+      }, e => { $('#stage').innerHTML = `<div class="st st-big"><h1>연결 오류</h1><p>${esc(errText(e))}</p></div>`; }),
+      SEC(c).onSnapshot(s => { SC.sec = s.exists ? s.data() : { names: {} }; SC.sec.names = SC.sec.names || {}; scrUpdate(); }, () => {}),
+      PC(c).onSnapshot(q => { const o = {}; q.docs.forEach(d => { o[d.id] = d.data(); }); SC.players = o; scrUpdate(); }, () => {})
+    ];
+  }
   async function scrBoot() {
     document.body.className = 'mode-scr';
     SC.code = hashCode() || LS.get('mm.scrcode', '');
@@ -563,9 +649,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
     const b = await waitBogem();
     if (!b.db) { $('#stage').innerHTML = `<div class="st st-big"><h1>연결할 수 없어요</h1><p>새로고침해 주세요.</p></div>`; return; }
     db = b.db; fb = b.fb;
-    R(SC.code).onSnapshot(s => { if (!s.exists) { $('#stage').innerHTML = `<div class="st st-big"><h1>방을 찾을 수 없어요</h1><p>방 코드 ${esc(SC.code)}를 확인해 주세요.</p></div>`; return; } SC.room = s.data(); scrUpdate(); }, e => { $('#stage').innerHTML = `<div class="st st-big"><h1>연결 오류</h1><p>${esc(errText(e))}</p></div>`; });
-    SEC(SC.code).onSnapshot(s => { SC.sec = s.exists ? s.data() : { names: {} }; SC.sec.names = SC.sec.names || {}; scrUpdate(); }, () => {});
-    PC(SC.code).onSnapshot(q => { const o = {}; q.docs.forEach(d => { o[d.id] = d.data(); }); SC.players = o; scrUpdate(); }, () => {});
+    scrSubscribe();
     setInterval(scrTick, 250);
   }
 
@@ -573,7 +657,8 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
      플레이어 화면
      ===================================================================== */
   const PL = { code: LS.get('mm.code', null), room: null, sec: null, role: null, book: null, bookErr: false, tab: 'book', open: new Set(['원준과 나', '나의 목표']), msg: '', busy: false, seen: 0, viewer: null, threads: {}, chat: null, myVote: null, pick: null, modal: null, unread: {}, toastT: null, subs: {}, joined: null };
-  const opened = () => LS.get('mm.opened.' + PL.code, false);
+  const epKey = () => PL.code + (PL.room && PL.room.ep ? '.' + PL.room.ep : '');
+  const opened = () => LS.get('mm.opened.' + epKey(), false);
   function plMyRole() { const c = PL.sec && PL.sec.cast || {}; return Object.keys(c).find(r => c[r] === uid) || null; }
   function plSubscribe() {
     Object.values(PL.subs).forEach(u => { try { u(); } catch (e) {} }); PL.subs = {};
@@ -581,7 +666,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
     PL.seen = LS.get('mm.seen.' + c, 0);
     PL.subs.room = R(c).onSnapshot(s => { if (!s.exists && !(s.metadata && s.metadata.fromCache)) { PL.room = false; plRender(); return; } const prev = PL.room; PL.room = s.data(); plOnRoom(prev); }, e => { PL.msg = errText(e); plRender(); });
     PL.subs.sec = SEC(c).onSnapshot(s => { PL.sec = s.exists ? s.data() : { cast: {} }; const r = plMyRole(); if (r !== PL.role) { PL.role = r; plRoleSub(); } plRender(); }, () => {});
-    PL.subs.me = P(c, me.id).onSnapshot(s => { PL.joined = s.exists; plRender(); }, () => {});
+    PL.subs.me = P(c, me.id).onSnapshot(s => { if (PL.joined === true && !s.exists) PL.msg = '심판이 입장 목록을 비웠어요. 이름을 확인하고 다시 입장해 주세요.'; PL.joined = s.exists; plRender(); }, () => {});
   }
   function plRoleSub() {
     ['book', 'vote'].forEach(k => { if (PL.subs[k]) { try { PL.subs[k](); } catch (e) {} delete PL.subs[k]; } });
@@ -592,6 +677,15 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
   }
   function plOnRoom(prev) {
     const room = PL.room;
+    if (room.phase === 'closed') { LS.del('mm.code'); PL.chat = null; PL.viewer = null; PL.modal = null; return plRender(); }
+    // 심판이 처음부터 다시 시작
+    if (prev && (prev.ep || 0) !== (room.ep || 0)) {
+      Object.keys(PL.subs).filter(k => k.startsWith('t_')).forEach(k => { try { PL.subs[k](); } catch (e) {} delete PL.subs[k]; });
+      PL.threads = {}; PL.unread = {}; PL.chat = null; PL.viewer = null; PL.modal = null; PL.pick = null; PL.tab = 'book';
+      PL.seen = 0; LS.set('mm.seen.' + PL.code, 0);
+      plToast('처음부터 다시', '심판이 게임을 처음으로 되돌렸어요'); vibrate(80);
+      prev = null;
+    }
     // 새 증거
     const n = (room.board || []).length, pn = prev ? (prev.board || []).length : n;
     if (prev && n > pn) { const c = room.board[n - 1]; plToast(`새 증거 #${String(c.n).padStart(2, '0')}`, c.title); vibrate(60); }
@@ -639,7 +733,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
       PL.busy = false; plSubscribe();
     } catch (e) { PL.busy = false; PL.msg = errText(e); plRender(); }
   }
-  function plLeave() { Object.values(PL.subs).forEach(u => { try { u(); } catch (e) {} }); PL.subs = {}; PL.code = null; LS.del('mm.code'); PL.room = null; PL.sec = null; PL.role = null; PL.book = null; history.replaceState(null, '', location.pathname); plRender(); }
+  function plLeave() { Object.values(PL.subs).forEach(u => { try { u(); } catch (e) {} }); PL.subs = {}; PL.code = null; LS.del('mm.code'); PL.room = null; PL.sec = null; PL.role = null; PL.book = null; PL.joined = null; PL.threads = {}; PL.unread = {}; PL.chat = PL.viewer = PL.modal = PL.pick = null; PL.myVote = null; PL.tab = 'book'; history.replaceState(null, '', location.pathname); plRender(); }
   // 밀담
   const whOf = room => Object.entries(room.wh || {});
   const busyOf = (room, r) => whOf(room).find(([, w]) => w.st === 'on' && (w.a === r || w.b === r));
@@ -807,6 +901,13 @@ ${live ? `<form class="chat-ft" data-form="chat"><textarea name="t" rows="1" max
     }
     document.body.className = 'mode-ph';
     if (!PL.room) { app.innerHTML = `<div class="ph"><div class="wait"><div class="spin"></div><p>방 ${esc(PL.code)}에 들어가는 중…</p>${PL.msg ? `<p class="msg">${esc(PL.msg)}</p>` : ''}</div></div>`; lastMain = ''; return; }
+    if (PL.room.phase === 'closed') {
+      ['chatL', 'modalL', 'viewL'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; }); lastChat = lastModal = lastViewer = '';
+      const nx = PL.room.next;
+      const html = `<div class="ph"><div class="closed"><div class="closed-t">CASE CLOSED</div><h1>오늘의 사건은<br>여기까지예요</h1><p>함께해 줘서 고마워요. 책자와 밀담 기록은 지워졌어요.</p>${nx ? `<button class="btn pri big" data-act="pl-next" data-v="${esc(nx)}">새 게임 방 ${esc(nx)}에 입장</button>` : '<p class="sm">심판이 새 방을 만들면 여기에 입장 버튼이 생겨요.</p>'}<button class="btn big" data-act="pl-leave">처음 화면으로</button></div></div>`;
+      if (html !== lastMain) { app.innerHTML = html; lastMain = html; }
+      return;
+    }
     if (PL.tab === 'ev') { PL.seen = (PL.room.board || []).length; LS.set('mm.seen.' + PL.code, PL.seen); }
     if (PL.tab === 'vote' && !(PL.room.voteOpen || PL.room.result)) PL.tab = 'book';
     let body = PL.tab === 'book' ? plBook() : PL.tab === 'case' ? plCase() : PL.tab === 'ev' ? plEvidence() : PL.tab === 'wh' ? plWhisper() : plVoteView();
@@ -842,7 +943,9 @@ ${live ? `<form class="chat-ft" data-form="chat"><textarea name="t" rows="1" max
   }
   const PLH = {
     'pl-tab': v => { PL.tab = v; plRender(); window.scrollTo(0, 0); },
-    'pl-open': () => { const e = $('#env'); if (e) e.classList.add('open'); vibrate(30); setTimeout(() => { LS.set('mm.opened.' + PL.code, true); plRender(); P(PL.code, me.id).update({ opened: true }).catch(() => {}); }, 650); },
+    'pl-leave': () => { PL.msg = ''; plLeave(); },
+    'pl-next': v => { plLeave(); plJoin(v, me.name); },
+    'pl-open': () => { const e = $('#env'); if (e) e.classList.add('open'); vibrate(30); setTimeout(() => { LS.set('mm.opened.' + epKey(), true); plRender(); P(PL.code, me.id).update({ opened: true }).catch(() => {}); }, 650); },
     'pl-sec': v => { PL.open.has(v) ? PL.open.delete(v) : PL.open.add(v); plRender(); },
     'pl-ev': v => { const i = (PL.room.board || []).findIndex(b => b.id === v); PL.viewer = i; plRender(); },
     'pl-vgo': v => { PL.viewer = +v; plRender(); },
