@@ -287,7 +287,7 @@
     if (!GM.admin) return `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="card"><h2>심판은 보겜 월드 주인만</h2><p style="color:var(--mute);font-size:14px;margin-bottom:12px">관리자 비밀번호를 넣으면 이 기기가 심판 기기가 돼요. 한 번만 하면 돼요.</p><form data-form="admin" style="display:grid;gap:8px"><input type="password" name="pw" placeholder="관리자 비밀번호" autocomplete="current-password" aria-label="관리자 비밀번호"><button class="btn pri big">심판으로 들어가기</button></form>${GM.adminErr ? `<p class="msg">${esc(GM.adminErr)}</p>` : ''}</div></div>`;
     if (!GM.scen) return `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="card"><h2>시나리오 열기</h2><p style="color:var(--mute);font-size:14px;margin-bottom:12px">시나리오는 암호로 잠겨 있어요. 받은 시나리오 암호를 넣으면 이 기기에서만 열려요.</p><form data-form="pass" style="display:grid;gap:8px"><input name="pass" placeholder="시나리오 암호" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="시나리오 암호"><button class="btn pri big" ${GM.busy ? 'disabled' : ''}>${GM.busy ? '여는 중…' : '열기'}</button></form>${GM.passErr ? `<p class="msg">${esc(GM.passErr)}</p>` : ''}</div></div>`;
     if (GM.code && GM.room && GM.room.phase === 'closed' && !GM.closing) { const c = GM.code; setTimeout(() => gmLeave(c, `방 ${c}은(는) 이미 끝난 게임이에요. 새 방을 만들어 주세요.`), 0); }
-    if (!GM.code || GM.room === false || (GM.room && GM.room.phase === 'closed')) return `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="home-hero"><h1>${esc(GM.scen.title)}</h1><div class="sub">심판 조종 화면</div><p>새 게임 방을 만들면 진행 화면과 플레이어 입장 링크가 생겨요.</p></div>${GM.note ? `<p class="msg" style="background:#123222;border-color:#2c6e48;color:#bdf3d1">${esc(GM.note)}</p>` : ''}<button class="btn pri big" data-act="gm-create" ${GM.busy ? 'disabled' : ''}>${GM.busy ? '만드는 중…' : '새 게임 방 만들기'}</button>${GM.room === false ? '<p class="msg">이전 방을 찾을 수 없어요. 새로 만들어 주세요.</p>' : ''}${GM.msg ? `<p class="msg">${esc(GM.msg)}</p>` : ''}</div>`;
+    if (!GM.code || GM.room === false || (GM.room && GM.room.phase === 'closed')) return `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="home-hero"><h1>${esc(GM.scen.title)}</h1><div class="sub">심판 조종 화면</div><p>새 게임 방을 만들면 진행 화면과 플레이어 입장 링크가 생겨요.</p></div>${rulesBadge(true)}${GM.note ? `<p class="msg" style="background:#123222;border-color:#2c6e48;color:#bdf3d1">${esc(GM.note)}</p>` : ''}<button class="btn pri big" data-act="gm-create" ${GM.busy ? 'disabled' : ''}>${GM.busy ? '만드는 중…' : '새 게임 방 만들기'}</button>${GM.room === false ? '<p class="msg">이전 방을 찾을 수 없어요. 새로 만들어 주세요.</p>' : ''}${GM.msg ? `<p class="msg">${esc(GM.msg)}</p>` : ''}</div>`;
     if (!GM.room) return `<div class="wait"><div class="spin"></div><p>방 ${esc(GM.code)} 불러오는 중…</p>${GM.msg ? `<p class="msg">${esc(GM.msg)}</p>` : ''}</div>`;
     const room = GM.room, S = GM.scen, si = room.si == null ? -1 : room.si, sc = room.scene || {};
     const tabs = [['run', '진행'], ['cast', '배역'], ['board', '증거·밀담'], ['ans', '정답']];
@@ -295,6 +295,7 @@
     let body = `<div class="segs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${GM.tab === k}" class="${GM.tab === k ? 'on' : ''}" data-act="gm-tab" data-v="${k}">${l}</button>`).join('')}</div>`;
     if (GM.msg) body += `<p class="msg" role="alert">${esc(GM.msg)}</p>`;
     if (GM.flash) body += `<p class="msg" style="background:#123222;border-color:#2c6e48;color:#bdf3d1">${esc(GM.flash)}</p>`;
+    body += rulesBadge(GM.tab === 'cast');
     if (GM.tab === 'run') body += gmRun(room, si, sc);
     if (GM.tab === 'cast') body += gmCast(room);
     if (GM.tab === 'board') body += gmBoard(room);
@@ -394,6 +395,7 @@
     'gm-reset': () => gmReset(false),
     'gm-resetall': () => gmReset(true),
     'gm-close': () => gmClose(),
+    'gm-probe': () => gmProbeRules(),
     'gm-mgmt': () => { if (GM.tab !== 'run') { GM.tab = 'run'; GM.msg = ''; gmRender(); } setTimeout(() => { const el = $('#mgmt'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); },
     'gm-go': v => gmGo(+v),
     'gm-jump': v => { if (confirmJump(+v)) gmGo(+v); },
@@ -420,8 +422,29 @@
     if (!b.db) { bootErr = b.error === 'nocfg' ? '게임 서버 설정 전이에요.' : '게임 서버에 연결할 수 없어요. 새로고침해 주세요.'; return gmRender(); }
     db = b.db; fb = b.fb; uid = fb && fb.user && fb.user.uid;
     try { GM.admin = (await fb.fs.getDoc(fb.fs.doc(fb.store, 'admins/' + uid))).exists(); } catch (e) { GM.admin = false; }
-    if (GM.admin) await gmUnlock(LS.get('mm.pass', ''));
+    if (GM.admin) { gmProbeRules(); await gmUnlock(LS.get('mm.pass', '')); }
     gmRender();
+  }
+  // 서버(Firestore) 규칙이 편도 티켓용으로 게시됐는지 확인: 새 규칙에서만 심판이 비밀 공간을 읽을 수 있어요
+  async function gmProbeRules() {
+    GM.rules = 'checking'; gmRender();
+    try {
+      await ROLE('ZZZZZ', 'probe').get();
+      await WT('ZZZZZ', 'probe').get();
+      GM.rules = 'ok';
+    } catch (e) {
+      const m = String(e && (e.code || e.message) || '');
+      GM.rules = /permission/i.test(m) ? 'old' : 'err';
+    }
+    gmRender();
+  }
+  function rulesBadge(always) {
+    if (GM.rules === 'old') return `<div class="rules bad" role="alert"><b>서버 규칙이 아직 예전 버전이에요</b><span>이대로면 친구들 폰에서 비밀 책자가 안 열려요. Firebase 콘솔 → Firestore → 규칙에 새 규칙을 붙여넣고 게시해 주세요. 게시 후 1~2분 뒤 새로고침하면 다시 확인해요.</span><button class="btn sm" data-act="gm-probe">다시 확인</button></div>`;
+    if (GM.rules === 'err') return `<div class="rules warn"><b>서버 규칙을 확인하지 못했어요</b><span>인터넷 연결을 확인하고 다시 눌러 주세요.</span><button class="btn sm" data-act="gm-probe">다시 확인</button></div>`;
+    if (!always) return '';
+    if (GM.rules === 'ok') return `<div class="rules ok"><b>✓ 서버 규칙 확인됨</b><span>책자·투표·밀담 비밀 보호가 켜져 있어요.</span></div>`;
+    if (GM.rules === 'checking') return `<div class="rules"><span>서버 규칙 확인 중…</span></div>`;
+    return '';
   }
   async function gmUnlock(pass) {
     if (!pass) return;
@@ -996,7 +1019,7 @@ ${live ? `<form class="chat-ft" data-form="chat"><textarea name="t" rows="1" max
     if (k === 'admin') {
       const pw = String(f.pw.value || '').trim(); if (!pw) return;
       GM.adminErr = '';
-      try { await fb.fs.setDoc(fb.fs.doc(fb.store, 'admins/' + uid), { key: pw, at: now() }); GM.admin = true; await gmUnlock(LS.get('mm.pass', '')); }
+      try { await fb.fs.setDoc(fb.fs.doc(fb.store, 'admins/' + uid), { key: pw, at: now() }); GM.admin = true; gmProbeRules(); await gmUnlock(LS.get('mm.pass', '')); }
       catch (err) { GM.adminErr = '비밀번호가 맞지 않아요.'; }
       gmRender();
     }
