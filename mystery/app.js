@@ -1,4 +1,4 @@
-/* 편도 티켓 — 진행 화면 · 심판 조종 화면 · 플레이어 화면 */
+/* 죽은 자는 말이 없다 — 진행 화면 · 심판 조종 화면 · 플레이어 화면 */
 (function () {
   const MM = window.MM, esc = MM.esc, ico = MM.ico;
   const $ = s => document.querySelector(s);
@@ -284,14 +284,14 @@
   function gmView() {
     if (bootErr) return `<div class="home"><div class="card"><h2>연결할 수 없어요</h2><p class="msg">${esc(bootErr)}</p></div></div>`;
     if (GM.admin === null) return `<div class="wait"><div class="spin"></div><p>관리자 확인 중…</p></div>`;
-    if (!GM.admin) return `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="card"><h2>심판은 보겜 월드 주인만</h2><p style="color:var(--mute);font-size:14px;margin-bottom:12px">관리자 비밀번호를 넣으면 이 기기가 심판 기기가 돼요. 한 번만 하면 돼요.</p><form data-form="admin" style="display:grid;gap:8px"><input type="password" name="pw" placeholder="관리자 비밀번호" autocomplete="current-password" aria-label="관리자 비밀번호"><button class="btn pri big">심판으로 들어가기</button></form>${GM.adminErr ? `<p class="msg">${esc(GM.adminErr)}</p>` : ''}</div></div>`;
-    if (!GM.scen) return `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="card"><h2>시나리오 열기</h2><p style="color:var(--mute);font-size:14px;margin-bottom:12px">시나리오는 암호로 잠겨 있어요. 받은 시나리오 암호를 넣으면 이 기기에서만 열려요.</p><form data-form="pass" style="display:grid;gap:8px"><input name="pass" placeholder="시나리오 암호" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="시나리오 암호"><button class="btn pri big" ${GM.busy ? 'disabled' : ''}>${GM.busy ? '여는 중…' : '열기'}</button></form>${GM.passErr ? `<p class="msg">${esc(GM.passErr)}</p>` : ''}</div></div>`;
+    if (!GM.admin) return `<div class="home"><a class="back" href="./">← 죽은 자는 말이 없다</a><div class="card"><h2>심판은 보겜 월드 주인만</h2><p style="color:var(--mute);font-size:14px;margin-bottom:12px">관리자 비밀번호를 넣으면 이 기기가 심판 기기가 돼요. 한 번만 하면 돼요.</p><form data-form="admin" style="display:grid;gap:8px"><input type="password" name="pw" placeholder="관리자 비밀번호" autocomplete="current-password" aria-label="관리자 비밀번호"><button class="btn pri big">심판으로 들어가기</button></form>${GM.adminErr ? `<p class="msg">${esc(GM.adminErr)}</p>` : ''}</div></div>`;
+    if (!GM.scen) return `<div class="home"><a class="back" href="./">← 죽은 자는 말이 없다</a><div class="card"><h2>시나리오 열기</h2><p style="color:var(--mute);font-size:14px;margin-bottom:12px">시나리오는 암호로 잠겨 있어요. 받은 시나리오 암호를 넣으면 이 기기에서만 열려요.</p><form data-form="pass" style="display:grid;gap:8px"><input name="pass" placeholder="시나리오 암호" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="시나리오 암호"><button class="btn pri big" ${GM.busy ? 'disabled' : ''}>${GM.busy ? '여는 중…' : '열기'}</button></form>${GM.passErr ? `<p class="msg">${esc(GM.passErr)}</p>` : ''}</div></div>`;
     if (GM.code && GM.room && GM.room.phase === 'closed' && !GM.closing) { const c = GM.code; setTimeout(() => gmLeave(c, `방 ${c}은(는) 이미 끝난 게임이에요. 새 방을 만들어 주세요.`), 0); }
-    if (!GM.code || GM.room === false || (GM.room && GM.room.phase === 'closed')) return `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="home-hero"><h1>${esc(GM.scen.title)}</h1><div class="sub">심판 조종 화면</div><p>새 게임 방을 만들면 진행 화면과 플레이어 입장 링크가 생겨요.</p></div>${rulesBadge(true)}${GM.note ? `<p class="msg" style="background:#123222;border-color:#2c6e48;color:#bdf3d1">${esc(GM.note)}</p>` : ''}<button class="btn pri big" data-act="gm-create" ${GM.busy ? 'disabled' : ''}>${GM.busy ? '만드는 중…' : '새 게임 방 만들기'}</button>${GM.room === false ? '<p class="msg">이전 방을 찾을 수 없어요. 새로 만들어 주세요.</p>' : ''}${GM.msg ? `<p class="msg">${esc(GM.msg)}</p>` : ''}</div>`;
+    if (!GM.code || GM.room === false || (GM.room && GM.room.phase === 'closed')) return `<div class="home"><a class="back" href="./">← 죽은 자는 말이 없다</a><div class="home-hero"><h1>${esc(GM.scen.title)}</h1><div class="sub">심판 조종 화면</div><p>새 게임 방을 만들면 진행 화면과 플레이어 입장 링크가 생겨요.</p></div>${rulesBadge(true)}${GM.note ? `<p class="msg" style="background:#123222;border-color:#2c6e48;color:#bdf3d1">${esc(GM.note)}</p>` : ''}<button class="btn pri big" data-act="gm-create" ${GM.busy ? 'disabled' : ''}>${GM.busy ? '만드는 중…' : '새 게임 방 만들기'}</button>${GM.room === false ? '<p class="msg">이전 방을 찾을 수 없어요. 새로 만들어 주세요.</p>' : ''}${GM.msg ? `<p class="msg">${esc(GM.msg)}</p>` : ''}</div>`;
     if (!GM.room) return `<div class="wait"><div class="spin"></div><p>방 ${esc(GM.code)} 불러오는 중…</p>${GM.msg ? `<p class="msg">${esc(GM.msg)}</p>` : ''}</div>`;
     const room = GM.room, S = GM.scen, si = room.si == null ? -1 : room.si, sc = room.scene || {};
     const tabs = [['run', '진행'], ['cast', '배역'], ['board', '증거·밀담'], ['ans', '정답']];
-    const hd = `<header class="ph-hd"><div><div class="t">${esc(S.title)} · 심판</div><div class="s">방 ${esc(GM.code)} · ${esc(sceneLabel(sc))}</div></div><span class="tm" data-tm>--:--</span><button class="btn sm hd-menu" data-act="gm-mgmt" aria-label="방 관리 (처음부터 다시 · 게임 끝내기)">방 관리</button></header>`;
+    const hd = `<header class="ph-hd"><div><div class="t">${esc(S.title)}</div><div class="s">심판 · 방 ${esc(GM.code)} · ${esc(sceneLabel(sc))}</div></div><span class="tm" data-tm>--:--</span><button class="btn sm hd-menu" data-act="gm-mgmt" aria-label="방 관리 (처음부터 다시 · 게임 끝내기)">방 관리</button></header>`;
     let body = `<div class="segs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${GM.tab === k}" class="${GM.tab === k ? 'on' : ''}" data-act="gm-tab" data-v="${k}">${l}</button>`).join('')}</div>`;
     if (GM.msg) body += `<p class="msg" role="alert">${esc(GM.msg)}</p>`;
     if (GM.flash) body += `<p class="msg" style="background:#123222;border-color:#2c6e48;color:#bdf3d1">${esc(GM.flash)}</p>`;
@@ -425,7 +425,7 @@
     if (GM.admin) { gmProbeRules(); await gmUnlock(LS.get('mm.pass', '')); }
     gmRender();
   }
-  // 서버(Firestore) 규칙이 편도 티켓용으로 게시됐는지 확인: 새 규칙에서만 심판이 비밀 공간을 읽을 수 있어요
+  // 서버(Firestore) 규칙이 이 게임용으로 게시됐는지 확인: 새 규칙에서만 심판이 비밀 공간을 읽을 수 있어요
   async function gmProbeRules() {
     GM.rules = 'checking'; gmRender();
     try {
@@ -462,11 +462,11 @@
   const SC = { code: null, room: null, sec: { names: {} }, players: {}, keys: {}, started: false, overlay: null };
   function scrShell() {
     $('#app').innerHTML = `<div class="scr" id="scr"><div class="scr-bgimg"></div><canvas class="scr-snow" id="snow"></canvas><div class="grain"></div>
-<header class="scr-top"><div class="logo">편도 티켓<small>NOCOMMENT WORLD MYSTERY</small></div><div class="acts" id="acts"></div><div class="tclock" id="tclock"></div></header>
+<header class="scr-top"><div class="logo">죽은 자는 말이 없다<small>NOCOMMENT WORLD MYSTERY</small></div><div class="acts" id="acts"></div><div class="tclock" id="tclock"></div></header>
 <div class="scr-main"><div class="stage" id="stage"></div><aside class="rail" id="rail"></aside></div>
 <div class="scr-board" id="board"></div>
 <div class="scr-ctl"><button data-act="scr-mute" aria-label="소리 켜기·끄기" id="muteBtn">${ico(MM.Sound.muted ? 'mute' : 'sound')}</button><button data-act="scr-full" aria-label="전체 화면">${ico('full')}</button></div>
-${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box"><h2>편도 티켓</h2><p>화면을 누르면 소리와 함께 시작해요. 이 창을 TV에 띄워 주세요.</p><button class="btn pri big" style="width:auto;padding:0 2em" data-act="scr-start">${ico('play')} 진행 화면 시작</button></div></div>`}</div>`;
+${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box"><h2>죽은 자는 말이 없다</h2><p>화면을 누르면 소리와 함께 시작해요. 이 창을 TV에 띄워 주세요.</p><button class="btn pri big" style="width:auto;padding:0 2em" data-act="scr-start">${ico('play')} 진행 화면 시작</button></div></div>`}</div>`;
     snow();
   }
   function snow() {
@@ -526,7 +526,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
         const cast = (SC.sec && SC.sec.cast) || {}, byUid = Object.fromEntries(Object.entries(cast).map(([r, u]) => [u, r]));
         let qr = '';
         try { if (window.qrcode) { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } } catch (e) {}
-        el.innerHTML = `<div class="st lobby"><div><h1>${esc(room.title || '편도 티켓')}</h1><div class="sub">${esc(room.sub || '')}</div><p class="tag">${esc(room.common && room.common.lead || '')}</p></div><div class="join"><span class="lbl">휴대폰으로 입장하세요</span>${qr ? `<div class="qr">${qr}</div>` : ''}<div class="code">${esc(SC.code)}</div><small>${esc(url.replace(/^https?:\/\//, ''))}</small><div class="joined">${pl.map(p => `<span class="${byUid[p.uid] ? 'as' : ''}">${esc(p.name)}${byUid[p.uid] ? ' · ' + esc(roleOf(room, byUid[p.uid]).name) : ''}</span>`).join('') || '<span>아직 아무도 없어요</span>'}</div></div></div>`;
+        el.innerHTML = `<div class="st lobby"><div><h1>${esc(room.title || '죽은 자는 말이 없다')}</h1><div class="sub">${esc(room.sub || '')}</div><p class="tag">${esc(room.common && room.common.lead || '')}</p></div><div class="join"><span class="lbl">휴대폰으로 입장하세요</span>${qr ? `<div class="qr">${qr}</div>` : ''}<div class="code">${esc(SC.code)}</div><small>${esc(url.replace(/^https?:\/\//, ''))}</small><div class="joined">${pl.map(p => `<span class="${byUid[p.uid] ? 'as' : ''}">${esc(p.name)}${byUid[p.uid] ? ' · ' + esc(roleOf(room, byUid[p.uid]).name) : ''}</span>`).join('') || '<span>아직 아무도 없어요</span>'}</div></div></div>`;
         return;
       }
       case 'brief':
@@ -664,7 +664,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
     SC.code = hashCode() || LS.get('mm.scrcode', '');
     if (!/^[A-Z0-9]{5}$/.test(SC.code)) {
       document.body.className = 'mode-home';
-      $('#app').innerHTML = `<div class="home"><a class="back" href="./">← 편도 티켓</a><div class="home-hero"><h1>진행 화면</h1><div class="sub">노트북 · TV용</div><p>심판 조종 화면에 나온 방 코드를 넣어 주세요.</p></div><form class="card" data-form="scr" style="display:grid;gap:8px"><input name="code" maxlength="5" placeholder="방 코드 5자리" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em" aria-label="방 코드"><button class="btn pri big">진행 화면 열기</button></form></div>`;
+      $('#app').innerHTML = `<div class="home"><a class="back" href="./">← 죽은 자는 말이 없다</a><div class="home-hero"><h1>진행 화면</h1><div class="sub">노트북 · TV용</div><p>심판 조종 화면에 나온 방 코드를 넣어 주세요.</p></div><form class="card" data-form="scr" style="display:grid;gap:8px"><input name="code" maxlength="5" placeholder="방 코드 5자리" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em" aria-label="방 코드"><button class="btn pri big">진행 화면 열기</button></form></div>`;
       return;
     }
     LS.set('mm.scrcode', SC.code);
@@ -810,13 +810,13 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
   // 화면
   function plHome() {
     const h = hashCode();
-    return `<div class="home"><a class="back" href="../">← 보겜 월드</a><div class="home-hero"><h1>편도 티켓</h1><div class="sub">머더 미스터리 · 7인</div><p>눈 내리는 12월의 밤, 런칭 파티의 주인공이 2층에서 숨진 채 발견됐다. 그 자리에 있던 일곱 명, 각자 숨기고 싶은 비밀이 하나씩 있다.</p></div>
+    return `<div class="home"><a class="back" href="../">← 보겜 월드</a><div class="home-hero"><h1>죽은 자는 말이 없다</h1><div class="sub">머더 미스터리 · 7인</div><p>눈 내리는 12월의 밤, 런칭 파티의 주인공이 2층에서 숨진 채 발견됐다. 그 자리에 있던 일곱 명, 각자 숨기고 싶은 비밀이 하나씩 있다.</p></div>
 <form class="card" data-form="join" style="display:grid;gap:10px"><h2 style="margin:0">플레이어로 입장</h2><label class="lbl" for="jc">방 코드</label><input id="jc" name="code" maxlength="5" value="${esc(h || PL.code || '')}" placeholder="진행 화면에 나온 5자리" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"><label class="lbl" for="jn">이름</label><input id="jn" name="name" maxlength="12" value="${esc(me.name)}" placeholder="내 이름" autocomplete="off"><button class="btn pri big" ${PL.busy ? 'disabled' : ''}>${PL.busy ? '들어가는 중…' : '입장하기'}</button>${PL.msg ? `<p class="msg" role="alert">${esc(PL.msg)}</p>` : ''}</form>
 <div class="home-b"><a class="btn" href="?gm">${ico('key')}<span>심판으로 진행하기<small>보겜 월드 주인 전용 · 조종 화면</small></span></a><a class="btn" href="?screen">${ico('tv')}<span>진행 화면 열기<small>노트북을 TV에 연결해서 띄우는 화면</small></span></a></div></div>`;
   }
   function plHeader() {
     const room = PL.room, s = room.scene || {}, t = room.timer;
-    return `<header class="ph-hd"><div><div class="t">편도 티켓</div><div class="s">${esc(sceneLabel(s))}${PL.role ? ' · ' + esc(roleOf(room, PL.role).name) : ''}</div></div><span class="tm" data-tm ${t ? '' : 'hidden'}></span></header>`;
+    return `<header class="ph-hd"><div><div class="t">죽은 자는 말이 없다</div><div class="s">${esc(sceneLabel(s))}${PL.role ? ' · ' + esc(roleOf(room, PL.role).name) : ''}</div></div><span class="tm" data-tm ${t ? '' : 'hidden'}></span></header>`;
   }
   function plWatch() {
     const s = PL.room.scene || {};
