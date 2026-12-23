@@ -251,7 +251,7 @@
     let body;
     if (r === C.culprit) body = P2.culprit;
     else if (ch === 2) { const out = C.ids.filter(x => x !== r && C.choice[x] !== 2).length; body = fill(P2.stayed, { steps: out === 0 ? P2.steps0 : out <= 2 ? P2.steps1 : P2.steps3 }); }
-    else if (!T || t < T) body = ch === 1 ? fill(P2.beforeMet, { line: role.pageLine, bye: later ? P2.byeNext : P2.byeLast }) : P2.beforeMet;
+    else if (!T || t < T) body = ch === 1 ? fill(P2.beforeMet, { time: t, line: role.pageLine, bye: later ? P2.byeNext : P2.byeLast }) : P2.beforeMet;
     else body = ch === 1 ? P2.afterListen : P2.afterStop;
     const head = `셋째 밤, 네 쪽지의 시각은 **${t}**였다. 너는 **"${S.nights.n3.choices[ch - 1]}"**를 골랐다.`;
     return { head, body: fill(body, { time: t, nb: C.nbT || '' }), tail: r === C.culprit ? fill(P2.culpritTail, { time: t, nb: C.nbT || '' }) : P2.innocentTail, culprit: r === C.culprit };
@@ -444,6 +444,12 @@
     return o;
   }
   // 장면으로 들어가기: 열려 있던 질문을 마감하고, 계산하고, 공개 방에 반영
+  // 넘기기 직전에 한 번 더 확인해서, 막 보낸 답이 빠지지 않게 해요
+  async function pullVotes() {
+    const get = Promise.all(castIds().map(r => VOTE(GM.code, r).get().then(d => { if (d.exists) GM.votes = { ...GM.votes, [r]: d.data() }; }).catch(() => {})));
+    await Promise.race([get, new Promise(ok => setTimeout(ok, 1500))]);
+    captureVotes();
+  }
   async function gmEnter(target, opt) {
     const S = GM.scen; if (!S || !GM.room) return;
     opt = opt || {};
@@ -458,6 +464,8 @@
     if (s.type === 'res' && C.fin && C.fin.tie && !st.revote) { st.revote = true; }
     if (target >= I.n3 && !st.times) { st.times = C.times; }
     const q = qFor(S, target, C, st);
+    // 지난 질문은 닫아요. 늦게 온 답이 이미 발표한 결과를 바꾸지 않게
+    Object.keys(st.opened).forEach(k => { if (!q || k !== q.id) st.opened[k] = false; });
     if (q) st.opened[q.id] = true;
     C = calc(S, st, target);
     saveSt();
@@ -499,10 +507,13 @@
       GM.busy = false; GM.msg = ''; gmRender();
     } catch (e) { GM.busy = false; GM.msg = e.msg || errText(e); gmRender(); }
   }
-  function gmGo(target) {
+  async function gmGo(target) {
+    if (GM.busy) return;
     const room = GM.room, si = room.si == null ? -1 : room.si, S = GM.scen;
     // 동점 재투표 중이면 '다음'은 재투표 마감
-    if (room.q && room.q.id === 'fin2' && target === si + 1) { captureVotes(); GM.st.revoteDone = true; saveSt(); return gmEnter(si, { retime: true }); }
+    if (target < 0 || target > S.scenes.length) return;
+    if (room.q) { GM.busy = true; gmRender(); await pullVotes(); GM.busy = false; }
+    if (room.q && room.q.id === 'fin2' && target === si + 1) { GM.st.revoteDone = true; saveSt(); return gmEnter(si, { retime: true }); }
     if (target < 0 || target >= S.scenes.length) return;
     return gmEnter(target);
   }
