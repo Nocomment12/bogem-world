@@ -70,7 +70,8 @@
     opt = opt || {};
     if (!box) return;
     const token = {}; box._tok = token;
-    box.innerHTML = lines.map(() => '<p></p>').join('');
+    const rsv = t => t ? '<span class="rsv">' + EB.inline(t.replace(/\*\*/g, '')) + '</span>' : '';
+    box.innerHTML = lines.map(t => '<p>' + rsv(t) + '</p>').join('');
     const ps = [...box.children];
     let li = 0, ci = 0;
     const speed = opt.speed || 44;
@@ -79,7 +80,7 @@
       if (li >= lines.length) { if (opt.done) opt.done(); return; }
       const p = ps[li], s = lines[li];
       p.classList.add('show'); ci++;
-      p.innerHTML = EB.inline(s.slice(0, ci)).replace(/\*+$/, '') + (ci < s.length ? '<span class="cur"></span>' : '');
+      p.innerHTML = EB.inline(s.slice(0, ci)).replace(/\*+$/, '') + (ci < s.length ? '<span class="cur"></span>' + rsv(s.slice(ci)) : '');
       if (opt.sound && ci % 2 === 0 && s[ci - 1] !== ' ') EB.Sound.key();
       if (ci >= s.length) { p.innerHTML = EB.inline(s); li++; ci = 0; setTimeout(step, opt.pause || 900); }
       else setTimeout(step, speed + (/[,.?!…]/.test(s[ci - 1]) ? 240 : 0));
@@ -348,7 +349,10 @@
       }
       case 'grid': return { ...p, talk: !!s.talk, sub: s.talk ? S.ending.talkSub : '', flips: C.ids.reduce((n, r) => n + flipsFor(S, st, r).length, 0), flipT: S.ending.flips, flipS: S.ending.flipsSub, rows: gridFor(S, C, st), anon: C.fin.anon, hidden: S.ending.gridHidden, heads: { d1: S.debates.d1.title, d2: S.debates.d2.title, d3: S.debates.d3.title, d4: S.debates.d4.title } };
       case 'mask': return { ...p, text: S.ending.mask };
-      case 'speech': { const ys = ((st.ans['d4-2'] || {}).ys) === 'b' ? 'b' : 'a'; return { ...p, lines: S.ending.speech, by: S.ending.speechBy[C.O], end: S.ending.speechEnd, toYs: S.ending.toYs[ys] }; }
+      case 'speech': {
+        const T = S.ending.toYs, a = (st.ans['d4-2'] || {}).ys, dead = (C.O === 'O1' || C.O === 'O2') && C.fin.pick === 'ys';
+        return { ...p, lines: S.ending.speech, by: S.ending.speechBy[C.O], end: S.ending.speechEnd, toYs: !C.ids.includes('ys') ? '' : dead && T.dead ? T.dead : T[a] || T.n || T.a };
+      }
       case 'epi': {
         const named = C.fin.pick !== 'none' ? C.fin.pick : null;
         const D = C.deal || { to: {}, acc: [] }, E = S.ending;
@@ -581,7 +585,7 @@
       case 'grid': return s.talk ? `대화 (${s.timer}분) · 너 그때 왜 그랬어?` : '너의 말과 너의 선택';
       case 'again': return s.step === 'ask' ? '첫째 날 질문, 본인으로 다시' : '처음의 답과 지금의 답';
       case 'mask': return '가면을 벗는다';
-      case 'speech': return '원준의 말';
+      case 'speech': return '주최자의 말 · 글이 다 나오면 화면이 한 번 바뀌어요';
       case 'epi': return '에필로그';
       case 'last': return '마지막 질문';
       case 'credits': return '크레딧';
@@ -902,7 +906,20 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
       case 'mask': el.innerHTML = `<div class="st st-mask"><div><div class="mk-face" id="mkf">${ico('mask')}</div><h1 id="mkt">${esc(s.text)}</h1></div></div>`; setTimeout(() => { const f = $('#mkf'); if (f) f.classList.add('off'); EB.Sound.chord(); }, 1600); return;
       case 'speech': {
         el.innerHTML = `<div class="st st-speech"><div><h2>원준</h2><div class="lines" id="lines"></div></div></div>`;
-        typeLines($('#lines'), [...(s.lines || []), s.by, s.end, s.toYs].filter(Boolean), { sound: true, speed: 46, pause: 1300 });
+        // 마지막 말은 화면을 비우고 따로 띄워요
+        const ys = [].concat(s.toYs || []).filter(Boolean), box = $('#lines');
+        typeLines(box, [...(s.lines || []), s.by, s.end].filter(Boolean), { sound: true, speed: 46, pause: 1300, done: () => {
+          if (!ys.length) return;
+          setTimeout(() => {
+            if (!box.isConnected) return;
+            box.classList.add('bye');
+            setTimeout(() => {
+              if (!box.isConnected) return;
+              box.classList.remove('bye'); box.closest('.st').classList.add('toys');
+              typeLines(box, ys, { sound: true, speed: 62, pause: 1400, delay: 500 }); fitStage();
+            }, 1300);
+          }, 2600);
+        } });
         return;
       }
       case 'epi': {

@@ -173,10 +173,11 @@ body.mode-scr{overflow:hidden;background:#05060a}
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes titleIn{from{opacity:0;letter-spacing:.4em;filter:blur(12px)}to{opacity:1;letter-spacing:.04em;filter:blur(0)}}
 .lines{display:grid;gap:.85em;max-width:44em;margin:0 auto}
-.lines p{font:400 1.55em/1.7 var(--batang);color:#e6e2d8;opacity:0}
+.lines p{font:400 1.55em/1.7 var(--batang);color:#e6e2d8;opacity:0;word-break:keep-all;text-wrap:balance}
+.rsv{visibility:hidden}
 .lines p.show{opacity:1;transition:opacity .5s}
 .lines p b{color:var(--snow)}
-.lines p .cur{display:inline-block;width:.08em;height:1em;background:var(--ice);vertical-align:-.1em;margin-left:.08em;animation:blink 1s steps(2) infinite}
+.lines p .cur{display:inline-block;width:.08em;height:1em;background:var(--ice);vertical-align:-.1em;margin:0 -.16em 0 .08em;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
 .lines.host p{font:400 1.45em/1.7 var(--mono);color:var(--ice);letter-spacing:.01em}
 .lines.host.sm p{font-size:1.15em}
@@ -291,7 +292,9 @@ ol.rules b{color:var(--snow)}
 .st-death{background:radial-gradient(circle at 50% 40%,rgba(214,64,47,.16),transparent 60%)}
 .st-death>div{max-width:52em}
 .st-death .lines p{font-size:1.75em;color:#f1ebe2}
-.newr{margin-top:1.8em;text-align:left;font-size:1.1em;opacity:0;transition:opacity 1.2s}
+.st-death .lines{max-width:none}
+.st-death .newr{margin-top:1.8em}
+.newr{text-align:left;word-break:keep-all;font-size:1.1em;opacity:0;transition:opacity 1.2s}
 .newr.show{opacity:1}
 /* 토론·변론 */
 .st-disc .sub{font:700 1em var(--sans);letter-spacing:.4em;color:var(--red2);margin-bottom:.6em}
@@ -387,7 +390,11 @@ ol.rules b{color:var(--snow)}
 .mk-face.off{transform:translateY(-60%) rotate(-24deg) scale(.6);opacity:0;filter:blur(6px)}
 .st-speech h2{font:900 1.1em var(--sans);letter-spacing:.5em;color:var(--snow);margin-bottom:1.6em}
 .st-speech .lines p{font-size:1.5em}
-.st-speech .lines p:nth-last-child(-n+3){color:var(--snow)}
+.st-speech .lines{max-width:50em;transition:opacity 1.2s}
+.st-speech .lines.bye{opacity:0}
+.st-speech .lines p:nth-last-child(-n+2){color:var(--snow)}
+.st-speech.toys .lines{gap:1.1em}
+.st-speech.toys .lines p{font-size:2em;color:var(--snow)}
 .st-epi{place-items:stretch;align-content:start}
 .st-epi h1{font:900 2.4em var(--serif);margin-bottom:.8em;text-align:left}
 .epis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8em 1.4em;text-align:left}
