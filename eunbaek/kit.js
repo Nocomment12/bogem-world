@@ -101,9 +101,9 @@
   /* ---------- 증거 카드 ---------- */
   const R = {};
   R.report = b => `<div class="ev-report"><div class="ev-report-h">${esc(b.head)}</div><dl>${b.rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>${b.stamp ? `<span class="stamp">${esc(b.stamp)}</span>` : ''}</div>`;
-  const slip = (t, l, blue, i) => `<div class="slip${blue ? ' blue' : ''}" style="--r:${[-1.6, 1.1, -.7, 1.8, -1.2, .6, -1.9, 1.4][i % 8]}deg"><time>${esc(t)}</time><span>, 동쪽 계단참.</span><q>${esc(l)}</q><i>— 8</i></div>`;
-  R.drafts = b => `<div class="ev-drafts"><p class="ev-cap">책상 위, 쪽지 초안 ${b.rows.length}장. 받는 사람 이름은 없다.</p><div class="slips">${b.rows.map((r, i) => slip(r[0], r[1], false, i)).join('')}</div><div class="sealed"><span>${'<i></i>'.repeat(b.sealed || 7)}</span><p>봉인된 참가 신청서 ${b.sealed || 7}통. 모두 뜯지 않은 채.</p></div></div>`;
-  R.blue = b => `<div class="ev-drafts"><p class="ev-cap">책상 서랍 안쪽에서 나온 한 장. 다른 초안은 모두 검은 잉크다.</p><div class="slips one">${slip(b.time, b.line, true, 3)}</div></div>`;
+  const slip = (t, l, blue, i) => `<div class="slip${blue ? ' blue' : ''}" style="--r:${[-1.6, 1.1, -.7, 1.8, -1.2, .6, -1.9, 1.4][i % 8]}deg">${t ? `<time>${esc(t)}</time>` : '<time class="blank" aria-label="비어 있는 시각"></time>'}<span>, 동쪽 계단참.</span><q>${esc(l)}</q><i>— 8</i></div>`;
+  R.drafts = b => `<div class="ev-drafts"><p class="ev-cap">책상 위, 쪽지 초안 ${b.rows.length}장. 받는 사람도, 시각도 비어 있다.</p><div class="slips">${b.rows.map((r, i) => slip(r[0], r[1], false, i)).join('')}</div><div class="sealed"><span>${'<i></i>'.repeat(b.sealed || 7)}</span><p>봉인된 참가 신청서 ${b.sealed || 7}통. 모두 뜯지 않은 채.</p></div></div>`;
+  R.blue = b => `<div class="ev-drafts"><p class="ev-cap">책상 서랍 안쪽에서 나온 한 장. 다른 초안은 모두 검은 잉크이고, 시각이 비어 있다.</p><div class="slips one">${slip(b.time, b.line, true, 3)}</div></div>`;
   R.landing = b => `<div class="ev-felt"><svg class="ev-art" viewBox="0 0 320 180" aria-hidden="true">
 <path d="M0 150h320" stroke="#3b4252" stroke-width="3"/><path d="M20 150V112h280v38" fill="rgba(255,255,255,.04)" stroke="#59627a" stroke-width="2"/>
 <path d="M40 112V70M100 112V70M160 112V70M220 112V70M280 112V70" stroke="#8b94a8" stroke-width="4"/><path d="M28 70h264" stroke="#c4cad6" stroke-width="7" stroke-linecap="round"/>
@@ -111,17 +111,16 @@
 ${b.torn ? `<g transform="translate(214 63) rotate(14)"><path d="M0 0h20l-3 6 4 5-5 4 3 6H0z" fill="#f3ecd9" stroke="#c9bfa5"/><path d="M3 7h10M3 12h7" stroke="#8a8170" stroke-width="1.4"/></g><circle cx="220" cy="70" r="3.4" fill="#2b2f38" stroke="#aab2c2" stroke-width="1.4"/>` : ''}
 <path d="M300 150v28" stroke="#3b4252" stroke-width="2" stroke-dasharray="4 4"/>
 </svg><ul class="ev-notes"><li>난간 위에 8번의 안경이 반듯하게 놓여 있다.</li>${b.torn ? '<li>난간 볼트에 <b>찢긴 종이 귀퉁이</b>가 하나 걸려 있다.</li>' : '<li>종이 조각 같은 건 보이지 않는다.</li>'}<li>난간 높이는 허리보다 낮다.</li></ul></div>`;
-  R.notebook = b => `<div class="ev-nb"><div class="nb-pages">${b.times.map(t => t === b.torn ? `<div class="nb-p torn"><time>${esc(t)}</time><span>이 페이지는 찢겨 나갔다</span></div>` : `<div class="nb-p"><time>${esc(t)}</time><span class="hid">${'<i></i>'.repeat(3)}</span></div>`).join('')}${b.memo ? `<div class="nb-p memo"><time>마지막 장</time><span class="pen">${esc(b.memo)}</span></div>` : ''}</div><p class="ev-cap">페이지마다 시각만 제목으로 적혀 있다. 본문은 주최자가 가려 두었다.</p></div>`;
+  R.notebook = b => `<div class="ev-nb"><div class="nb-pages">${b.times.map(t => (b.torn || []).includes(t) ? `<div class="nb-p torn"><time>${esc(t)}</time><span>이 페이지는 찢겨 나갔다</span></div>` : `<div class="nb-p"><time>${esc(t)}</time><span class="hid">${'<i></i>'.repeat(3)}</span></div>`).join('')}${b.memo ? `<div class="nb-p memo"><time>마지막 장</time><span class="pen">${esc(b.memo)}</span></div>` : ''}</div><p class="ev-cap">페이지마다 시각만 제목으로 적혀 있다. 본문은 주최자가 가려 두었다. ${(b.torn || []).length > 1 ? '<b>이어진 두 장이 한 번에 뜯겼다.</b>' : (b.torn || []).length ? '' : '찢긴 페이지는 없다.'}</p></div>`;
   const SHAPES = {
-    straight: '<path d="M118 92v40" stroke="#f2f1ec" stroke-width="13" stroke-linecap="butt"/>',
-    round: '<path d="M96 96c0 26 44 26 44 0" fill="none" stroke="#f2f1ec" stroke-width="12"/>',
-    flat: '<path d="M100 98l-4 32h46" fill="none" stroke="#f2f1ec" stroke-width="12"/>'
+    line: '<path d="M112 90l14 46" stroke="#f2f1ec" stroke-width="13" stroke-linecap="butt" opacity=".9"/>',
+    round: '<path d="M96 96c0 26 44 26 44 0" fill="none" stroke="#f2f1ec" stroke-width="12"/>'
   };
   R.cctv = b => `<div class="ev-cam"><svg viewBox="0 0 240 150" aria-hidden="true"><rect width="240" height="150" fill="#0b0f0c"/><path d="M0 120L240 104V150H0z" fill="#121914"/><path d="M60 0v104M180 0v108" stroke="#1d2a21" stroke-width="2"/><rect x="196" y="40" width="34" height="66" fill="#0f1712" stroke="#2c3d31"/>
 ${b.walk ? `<g transform="translate(140 22)"><circle cx="20" cy="12" r="9" fill="#5c6b61"/><path d="M6 30c4-8 24-8 28 0l2 40H4z" fill="#5c6b61"/><path d="M9 70l-2 26M31 70l2 26" stroke="#5c6b61" stroke-width="7"/></g><path d="M200 106l12-14 12-14" stroke="#2c3d31" stroke-width="2"/>`
-    : `<g><path d="M86 24c14-12 50-12 64 0l8 40v46H78V64z" fill="#55625a"/><path d="M92 26c10-8 42-8 52 0l-4 24H96z" fill="#3d4842"/><rect x="78" y="78" width="80" height="58" fill="#4a5650"/><rect x="78" y="56" width="80" height="34" fill="#3a4440"/><g clip-path="url(#cl${b.stamp.replace(':', '')})">${SHAPES[b.shape] || ''}</g><clipPath id="cl${b.stamp.replace(':', '')}"><rect x="78" y="90" width="80" height="50"/></clipPath><path d="M78 90h80" stroke="#28302c" stroke-width="2"/></g>`}
+    : `<g><path d="M86 24c14-12 50-12 64 0l8 40v46H78V64z" fill="#55625a"/><path d="M92 26c10-8 42-8 52 0l-4 24H96z" fill="#3d4842"/><rect x="78" y="78" width="80" height="58" fill="#4a5650"/><rect x="78" y="56" width="80" height="34" fill="#3a4440"/><g clip-path="url(#cl${b.shape || 'w'})">${SHAPES[b.shape] || ''}</g><clipPath id="cl${b.shape || 'w'}"><rect x="78" y="90" width="80" height="50"/></clipPath><path d="M78 90h80" stroke="#28302c" stroke-width="2"/></g>`}
 <text x="10" y="18" font-family="'Nanum Gothic Coding',monospace" font-size="11" fill="#9ef0b4">2F EAST · ${esc(b.stamp)}</text><text x="196" y="18" font-family="monospace" font-size="11" fill="#ff6b5e">● REC</text></svg>
-<p class="ev-cap">${b.walk ? '8번이 혼자 걸어서 3층 쪽으로 올라간다. 살아 있다.' : `계단 쪽으로 가는 사람의 뒷모습. 후드에 가려 등번호는 아랫부분만 보인다. <b>${esc(b.txt)}</b>.`}</p></div>`;
+<p class="ev-cap">${b.walk ? '후드를 깊게 쓴 사람 하나가 계단에서 3층 쪽으로 올라간다. 등번호는 보이지 않는다.' : `계단 쪽으로 가는 사람의 뒷모습. 후드에 가려 등번호는 아랫부분만 보인다. <b>${esc(b.txt)}.</b> 시각 표시는 깨져 있다.</p><p class="ev-key"><span class="${b.shape === 'line' ? 'on' : ''}">곧은 획 1 · 2 · 4 · 7</span><span class="${b.shape === 'round' ? 'on' : ''}">둥근 곡선 3 · 5 · 6</span>`}</p></div>`;
   // Firestore는 배열 안의 배열을 못 담아서 본문은 JSON 문자열(bj)로 보내요
   EB.bodyOf = c => { if (c.body) return c.body; if (c._b) return c._b; try { c._b = c.bj ? JSON.parse(c.bj) : {}; } catch (e) { c._b = {}; } return c._b; };
   EB.clueCard = (c, opt) => {

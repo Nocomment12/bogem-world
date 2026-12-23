@@ -113,6 +113,20 @@
     const c = (S.roles.find(x => x.id === r) || {}).close;
     return ids.includes(c) && c !== r ? c : S.ORDER.find(x => x !== r && ids.includes(x)) || null;
   }
+  // 첫째 밤: '받는다'가 이겼으면 새 표식을 하나 더, 아무도 표식이 없으면 모두에게 하나씩
+  function n1Rule(C, ids, m) {
+    const tempt = ids.length > 0 && ids.every(r => !(m[r] > 0));
+    return { tempt, extra: tempt || (C.deb.d1 && C.deb.d1.win === 'a') ? 1 : 0 };
+  }
+  // 범인이 급히 뜯다가 같이 찢은 바로 옆 페이지. 되도록 그날 밤 움직인 사람의 것
+  function neighborOf(C) {
+    const o = C.order, i = o.indexOf(C.culprit), c = [o[i - 1], o[i + 1]].filter(Boolean);
+    if (c.length < 2) return c[0] || null;
+    const went = c.filter(r => C.choice[r] !== 2);
+    return went.length === 1 ? went[0] : c[pseudo(C, 2)];
+  }
+  // 다시 계산해도 같은 값이 나오는 난수
+  function pseudo(C, n) { let h = 7; for (const x of JSON.stringify([C.choice, C.m])) h = (h * 31 + x.charCodeAt(0)) >>> 0; return (h >>> 5) % n; }
   function calc(S, st, si) {
     const I = indexOf(S), ids = st.ids || [], A = st.ans || {};
     const zero = Object.fromEntries(ids.map(r => [r, 0]));
@@ -132,20 +146,26 @@
       let win, tie = false, minority = [];
       if (ta === tb) { tie = true; win = npc ? n2 : ((C.c1[d] || {}).a >= (C.c1[d] || {}).b ? 'a' : 'b'); }
       else { win = ta > tb ? 'a' : 'b'; minority = win === 'a' ? Bb : Aa; }
-      const marked = [...minority, ...none];
+      const marked = npc ? [...minority, ...none] : [];   // 넷째 날 토론에는 표식이 없다
       const before = { ...m }; marked.forEach(r => { m[r]++; });
       C.deb[d] = { A: Aa, B: Bb, none, npc2: npc ? n2 : null, ta, tb, tie, win, marked, before, after: { ...m } };
     };
     C.mAt.start = { ...m };
     deb('d1');
     if (si >= I.m2) {
-      const lim = C.deb.d1 && C.deb.d1.win === 'a' ? 2 : 1, base = { ...m }, moves = [];
-      ids.filter(r => base[r] > 0).forEach(r => {
+      // 자기 표식부터 넘어가고, 남는 만큼은 새 표식이다
+      const N = n1Rule(C, ids, m), base = { ...m }, moves = [];
+      let made = 0;
+      ids.filter(r => base[r] > 0 || N.tempt).forEach(r => {
         const a = (A.n1 || {})[r]; if (!a || !a.g) return;
-        let left = Math.min(lim, base[r]);
-        Object.keys(a.g).sort().forEach(to => { let n = Math.max(0, Math.min(a.g[to] | 0, left)); if (!n || to === r || !ids.includes(to)) return; left -= n; m[r] -= n; m[to] += n; moves.push({ from: r, to, n }); });
+        let own = base[r], left = base[r] + N.extra;
+        Object.keys(a.g).sort().forEach(to => {
+          const n = Math.max(0, Math.min(a.g[to] | 0, left)); if (!n || to === r || !ids.includes(to)) return;
+          const mine = Math.min(own, n); left -= n; own -= mine; m[r] -= mine; m[to] += n; made += n - mine;
+          moves.push({ from: r, to, n, made: n - mine });
+        });
       });
-      C.n1 = { lim, moves, before: base, after: { ...m } };
+      C.n1 = { tempt: N.tempt, extra: N.extra, made, moves, before: base, after: { ...m } };
     }
     deb('d2');
     if (si >= I.m3) {
@@ -163,7 +183,10 @@
     if (si >= I.m4) {
       C.choice = Object.fromEntries(ids.map(r => { const v = (A.n3 || {})[r]; return [r, v === 1 || v === 3 ? v : 2]; }));
       C.culprit = C.order.find(r => C.choice[r] === 3) || null;
+      C.m = m;
       C.T = C.culprit ? C.times[C.culprit] : null;
+      C.nb = C.culprit ? neighborOf(C) : null;
+      C.nbT = C.nb ? C.times[C.nb] : null;
     }
     deb('d4');
     if (I.offer != null && si >= I.fin) {
@@ -196,7 +219,30 @@
   // 익명으로 고른 답과 이름을 걸고 고른 답이 다른 순간
   function flipsFor(S, st, r) {
     const A = st.ans || {};
-    return ['d1', 'd2', 'd3', 'd4'].filter(d => { const x = (A[d + '-1'] || {})[r], y = (A[d + '-2'] || {})[r]; return x && y && x !== y; }).map(d => ({ day: S.debates[d].day, title: S.debates[d].title, from: S.debates[d][A[d + '-1'][r]], to: S.debates[d][A[d + '-2'][r]] }));
+    return ['d1', 'd2', 'd3', 'd4'].filter(d => { const x = (A[d + '-1'] || {})[r], y = (A[d + '-2'] || {})[r]; return x && y && x !== y; }).map(d => ({ d, v: A[d + '-2'][r], day: S.debates[d].day, title: S.debates[d].title, from: S.debates[d][A[d + '-1'][r]], to: S.debates[d][A[d + '-2'][r]] }));
+  }
+  // 바꾼 답이 1차 익명 투표에서 더 많았던 쪽인가
+  function toMajority(C, f) { const c = C.c1[f.d]; return !!c && (f.v === 'a' ? c.a > c.b : c.b > c.a); }
+  function recordFor(S, C) {
+    const R2 = S.ending.record, x = C.fin && C.fin.pick !== 'none' ? S.roles.find(r => r.id === C.fin.pick) : null;
+    return { h1: R2.h1, t1: R2.t1, h2: R2.h2, t2: fill(R2[C.O] || '', { no: x ? x.no : '' }), best: R2.best };
+  }
+  // 나에게만 하는 질문: 그 사람이 실제로 한 일 중 가장 무거운 것 하나
+  function selfFor(S, C, st, r) {
+    const Q = S.ending.self, A = st.ans || {}, nm = x => (S.roles.find(y => y.id === x) || {}).name || '';
+    const out = (k, o) => { const to = o && o.to ? nm(o.to) : ''; const w = { ...(o || {}), to, toUn: to + josa(to, '은', '는'), time: C.times ? C.times[r] : '' }; return { k, a: fill(Q[k][0], w), q: fill(Q[k][1], w) }; };
+    if (r === C.culprit) return out('culprit');
+    if (C.choice && C.choice[r] === 3) return out('late');
+    if (C.deal && C.deal.acc.includes(r)) return out((A['d4-2'] || {})[r] === 'b' ? 'cross' : 'deal', { to: C.deal.to[r] });
+    const v = (C.votes || {})[r];
+    if (v && v !== 'none' && v === C.fin.pick && v !== C.culprit) return out('wrong', { to: v });
+    if (C.n2 && C.n2.acc.includes(r)) return out('sold', { to: A.n2[r].t });
+    const mv = C.n1 ? C.n1.moves.filter(x => x.from === r) : [], mk = mv.find(x => x.made);
+    if (mk) return out('made', { to: mk.to });
+    if (mv.length) return out('gave', { to: mv[0].to });
+    const f = flipsFor(S, st, r).pop();
+    if (f) return out('flip', { title: f.title, from: f.from, into: f.to });
+    return out('none');
   }
   // 책자 2부
   function part2For(S, C, r) {
@@ -208,32 +254,30 @@
     else if (!T || t < T) body = ch === 1 ? fill(P2.beforeMet, { line: role.pageLine, bye: later ? P2.byeNext : P2.byeLast }) : P2.beforeMet;
     else body = ch === 1 ? P2.afterListen : P2.afterStop;
     const head = `셋째 밤, 네 쪽지의 시각은 **${t}**였다. 너는 **"${S.nights.n3.choices[ch - 1]}"**를 골랐다.`;
-    return { head, body: fill(body, { time: t }), tail: r === C.culprit ? fill(P2.culpritTail, { time: t }) : P2.innocentTail, culprit: r === C.culprit };
+    return { head, body: fill(body, { time: t, nb: C.nbT || '' }), tail: r === C.culprit ? fill(P2.culpritTail, { time: t, nb: C.nbT || '' }) : P2.innocentTail, culprit: r === C.culprit };
   }
   // 증거
   function evidenceFor(S, C, st, wave) {
     const E = S.evidence, cu = C.culprit, T = C.T, out = [];
     const mk = (id, kind, body) => ({ id, title: E[id].title, from: E[id].from, kind, bj: JSON.stringify(body) });
     const lineOf = r => S.roles.find(x => x.id === r).note;
+    const two = cu ? [T, C.nbT].filter(Boolean).sort() : [];
     if (wave === 1) {
-      out.push(mk('E1', 'report', { head: '발견 기록 · 동쪽 계단 아래', rows: cu ? [['발견', '06:20 · 동쪽 계단 아래'], ['추정 사망 시각', `${addMin(T, -15)} ~ ${addMin(T, 45)}`], ['현장', '계단참 난간과 바닥에 혈흔']] : [['발견', '06:20 · 동쪽 계단 아래'], ['추정 사망 시각', '알 수 없음. 주최 측이 시신을 곧바로 수습했다'], ['현장', '바닥에 혈흔이 보이지 않는다']], stamp: '사망' }));
-      out.push(mk('E2', 'drafts', { rows: C.order.map(r => [C.times[r], lineOf(r)]), sealed: 7 }));
+      out.push(mk('E1', 'report', { head: '발견 기록 · 동쪽 계단 아래', rows: cu ? [['발견', '06:20 · 동쪽 계단 아래'], ['추정 사망 시각', `${addMin(two[0], -15)} ~ ${addMin(two[two.length - 1], 15)}`], ['현장', '계단참 난간과 바닥에 혈흔']] : [['발견', '06:20 · 동쪽 계단 아래'], ['추정 사망 시각', '확인 불가. 주최 측이 현장을 먼저 정리했다'], ['현장', '바닥에 급히 닦아 낸 물자국']], stamp: '사망' }));
+      out.push(mk('E2', 'drafts', { rows: S.NOTE_ORDER.filter(r => C.ids.includes(r)).map(r => ['', lineOf(r)]), sealed: C.ids.length }));
       out.push(mk('E3', 'landing', { torn: !!cu }));
     } else {
-      out.push(mk('E4', 'notebook', { times: S.TIMES.slice(0, C.ids.length), torn: cu ? T : null, memo: cu ? '' : '05:00 3층' }));
-      const eff = st.eff || {};
+      out.push(mk('E4', 'notebook', { times: S.TIMES.slice(0, C.ids.length), torn: two, memo: cu ? '' : '05:00, 끝낸다.' }));
       if (C.deb.d3 && C.deb.d3.win === 'b') {
-        if (cu) { const no = S.roles.find(x => x.id === cu).no, sh = S.SHAPE[no]; out.push(mk('E5', 'cctv', { stamp: addMin(T, -2), shape: sh, txt: E.shapeTxt[sh] })); }
+        if (cu) { const sh = S.SHAPE[S.roles.find(x => x.id === cu).no]; out.push(mk('E5', 'cctv', { stamp: '--:--', shape: sh, txt: E.shapeTxt[sh] })); }
         else out.push(mk('E5', 'cctv', { stamp: '04:48', walk: true }));
       }
       if (C.deb.d2 && C.deb.d2.win === 'b') {
-        const inno = [...C.ids].filter(r => r !== cu).sort((x, y) => (C.m[y] - C.m[x]) || (S.ORDER.indexOf(x) - S.ORDER.indexOf(y)))[0];
-        const time = cu ? T : C.times[C.order[0]];
-        const pool = C.ids.filter(r => C.times[r] !== time);
-        const fakeOf = inno && C.times[inno] !== time ? inno : pool[0];
-        if (fakeOf) out.push(mk('E6', 'blue', { time, line: lineOf(fakeOf) }));
+        // 가짜: 찢긴 두 시각 중 하나에, 두 용의자가 아닌 사람의 문장을 붙여 둔다
+        const time = cu ? two[pseudo(C, two.length)] : C.times[C.order[0]];
+        const pool = C.ids.filter(r => r !== cu && r !== C.nb && C.times[r] !== time).sort((x, y) => (C.m[y] - C.m[x]) || (S.ORDER.indexOf(x) - S.ORDER.indexOf(y)));
+        if (pool[0]) out.push(mk('E6', 'blue', { time, line: lineOf(pool[0]) }));
       }
-      void eff;
     }
     return out;
   }
@@ -242,7 +286,7 @@
     const A = st.ans || {}, nm = r => (S.roles.find(x => x.id === r) || {}).name || r;
     const db2 = (d, r) => { const v = (A[d + '-2'] || {})[r]; return v ? S.debates[d][v] : '고르지 않음'; };
     return C.ids.map(r => {
-      const n1 = !C.n1 || !(C.n1.before[r] > 0) ? '제안 없음' : (() => { const mv = C.n1.moves.filter(x => x.from === r); return mv.length ? mv.map(x => `${nm(x.to)}에게 ${x.n}개`).join(', ') : '넘기지 않음'; })();
+      const n1 = !C.n1 || !(C.n1.before[r] > 0 || C.n1.tempt) ? '제안 없음' : (() => { const mv = C.n1.moves.filter(x => x.from === r); return mv.length ? mv.map(x => `${nm(x.to)}에게 ${x.made === x.n ? '새 표식' : x.n + '개'}${x.made && x.made < x.n ? ' (하나는 새것)' : ''}`).join(', ') : C.n1.tempt ? '씌우지 않음' : '넘기지 않음'; })();
       const n2 = !C.n2 || !C.n2.offered.includes(r) ? '제안 없음' : C.n2.acc.includes(r) ? `수락 · ${nm((A.n2 || {})[r].t)}의 신청서` : '거절';
       const n3 = `${C.times[r]} · ${S.nights.n3.choices[C.choice[r] - 1]}`;
       const fv = (C.votes || {})[r], oa = (A.offer || {})[r];
@@ -280,10 +324,10 @@
   }
   function qFor(S, i, C, st) {
     const s = S.scenes[i];
-    if (s.type === 'deb' && (s.step === 'open' || s.step === 'final')) { const D = S.debates[s.d], round = s.step === 'open' ? 1 : 2; return { id: s.d + '-' + round, kind: 'deb', d: s.d, round, q: D.q, a: D.a, b: D.b, title: D.title, anon: round === 1 }; }
+    if (s.type === 'deb' && (s.step === 'open' || s.step === 'final')) { const D = S.debates[s.d], round = s.step === 'open' ? 1 : 2; return { id: s.d + '-' + round, kind: 'deb', d: s.d, round, q: D.q, ex: D.ex || '', a: D.a, b: D.b, title: D.title, anon: round === 1 }; }
     if (s.type === 'night') {
       const N = S.nights['n' + s.n];
-      if (s.n === 1) return { id: 'n1', kind: 'n1', title: N.title, offer: N.offer, quiet: N.quiet, lim: C.deb.d1 && C.deb.d1.win === 'a' ? 2 : 1 };
+      if (s.n === 1) { const R1 = n1Rule(C, st.ids || [], C.m); return { id: 'n1', kind: 'n1', title: N.title, offer: R1.tempt ? N.tempt : N.offer, plus: !R1.tempt && R1.extra ? N.plus : '', quiet: N.quiet, extra: R1.extra, tempt: R1.tempt }; }
       if (s.n === 2) return { id: 'n2', kind: 'n2', title: N.title, offer: N.offer, quiet: N.quiet };
       return { id: 'n3', kind: 'n3', title: N.title, lead: N.lead, choices: N.choices, sub: N.sub };
     }
@@ -291,6 +335,7 @@
     if (s.type === 'again' && s.step === 'ask') { const D = S.debates.d1; return { id: 're', kind: 're', q: D.q, a: D.a, b: D.b, title: S.ending.again.title, sub: S.ending.again.sub }; }
     if (s.type === 'fin') return { id: 'fin', kind: 'fin', anon: !!(C.deb.d4 && C.deb.d4.win === 'b') };
     if (s.type === 'res' && st.revote && !st.revoteDone) return { id: 'fin2', kind: 'fin', anon: !!(C.deb.d4 && C.deb.d4.win === 'b'), again: true };
+    if (s.type === 'ret') return { id: 'ret', kind: 'ret', title: s.title };
     if (s.type === 'last') return { id: 'last', kind: 'last', q: S.ending.lastQ };
     return null;
   }
@@ -300,9 +345,12 @@
     switch (s.type) {
       case 'narr': return { ...p, lines: H.opening, dy: H.dyIntro, invite: H.invite };
       case 'rules': return { ...p, rules: S.common.rules, place: S.common.place };
+      case 'decl': return { ...p, lines: H.decl };
+      case 'ret': return { ...p, lines: H.ret };
+      case 'self': return { ...p, lines: H.self };
       case 'day': return { ...p, n: s.n, title: DAYS[s.n] };
       case 'deb': {
-        const D = S.debates[s.d], q = { ...p, d: s.d, step: s.step, day: D.day, title: D.title, q: D.q, a: D.a, b: D.b, npc: s.d !== 'd4' };
+        const D = S.debates[s.d], q = { ...p, d: s.d, step: s.step, day: D.day, title: D.title, q: D.q, ex: D.ex || '', a: D.a, b: D.b, npc: s.d !== 'd4' };
         if (s.step !== 'open' && C.c1[s.d]) q.c1 = C.c1[s.d];
         if (s.step === 'talk') { q.dyLines = D.dy; if (s.d === 'd4') q.hostLine = H.d4line; }
         if (s.step === 'res' && C.deb[s.d]) { const x = C.deb[s.d]; q.res = { A: x.A, B: x.B, none: x.none, npc2: x.npc2, ta: x.ta, tb: x.tb, tie: x.tie, win: x.win, marked: x.marked, eff: x.win === 'a' ? D.effA : D.effB }; }
@@ -311,8 +359,15 @@
       case 'night': return { ...p, n: s.n, title: S.nights['n' + s.n].title };
       case 'morn': {
         const q = { ...p, n: s.n };
-        if (s.n === 2) { q.lines = H.morn2; q.before = C.n1 ? C.n1.before : {}; q.after = C.n1 ? C.n1.after : {}; }
-        if (s.n === 3) { q.lines = H.morn3; q.reveals = (C.n2 ? C.n2.reveals : []).map(r => ({ r, t: S.roles.find(x => x.id === r).app })); q.count = C.deb.d2 && C.deb.d2.win === 'a' ? (C.n2 ? C.n2.acc.length : 0) : null; q.countLine = q.count == null ? '' : q.count ? fill(H.morn3count, { n: q.count }) : H.morn3none; q.before = C.n2 ? C.n2.before : {}; q.after = C.n2 ? C.n2.after : {}; }
+        if (s.n === 2) { q.lines = C.n1 && C.n1.tempt ? (C.n1.made ? H.morn2q.map(l => fill(l, { n: C.n1.made })) : H.morn2q0) : H.morn2; q.before = C.n1 ? C.n1.before : {}; q.after = C.n1 ? C.n1.after : {}; }
+        if (s.n === 3) {
+          const rv = C.n2 ? C.n2.reveals : [], app = r => S.roles.find(x => x.id === r).app;
+          const an = rv.length ? null : S.ANON_ORDER.find(r => C.ids.includes(r));
+          q.lines = rv.length ? H.morn3 : H.morn3alt;
+          q.reveals = rv.length ? rv.map(r => ({ r, t: app(r) })) : an ? [{ r: '', t: app(an) }] : [];
+          q.count = C.deb.d2 && C.deb.d2.win === 'a' && rv.length ? C.n2.acc.length : null; q.countLine = q.count ? fill(H.morn3count, { n: q.count }) : '';
+          q.before = C.n2 ? C.n2.before : {}; q.after = C.n2 ? C.n2.after : {};
+        }
         if (s.n === 4) { q.lines = H.morn4; q.rules = H.newRules; }
         return q;
       }
@@ -320,7 +375,8 @@
       case 'offer': return { ...p, lines: S.deal.tv };
       case 'dealres': {
         const D = C.deal || { to: {}, acc: [] }, named = C.fin && C.fin.pick !== 'none' ? C.fin.pick : null;
-        return { ...p, lines: S.deal.resLines, end: D.acc.length ? fill(S.deal.some, { n: D.acc.length }) : S.deal.zero, rows: C.ids.map(r => ({ r, to: D.to[r] || null, acc: D.acc.includes(r), ans: !!((st.ans.offer || {})[r]), dead: r === named && (C.O === 'O1' || C.O === 'O2') })) };
+        const hug = C.ids.filter(r => (st.ans['d4-2'] || {})[r] === 'b'), both = hug.filter(r => D.acc.includes(r));
+        return { ...p, lines: S.deal.resLines, cross: hug.length ? fill(both.length ? S.deal.crossSome : S.deal.crossNone, { n: hug.length, m: both.length }) : '', end: D.acc.length ? fill(S.deal.some, { n: D.acc.length }) : S.deal.zero, rows: C.ids.map(r => ({ r, to: D.to[r] || null, acc: D.acc.includes(r), ans: !!((st.ans.offer || {})[r]), dead: r === named && (C.O === 'O1' || C.O === 'O2') })) };
       }
       case 'again': {
         const D = S.debates.d1;
@@ -338,16 +394,16 @@
       case 'truth': {
         if (!C.culprit) return { ...p, none: true, lines: S.ending.truthNone };
         const r = S.roles.find(x => x.id === C.culprit);
-        return { ...p, culprit: C.culprit, T: C.T, lines: [fill(S.ending.truthHead, { time: C.T }), fill(S.ending.truthBody, { name: r.name, nameUn: r.name + josa(r.name, '은', '는') })], why: r.why, dy: S.ending.dyTruth };
+        return { ...p, culprit: C.culprit, T: C.T, nb: C.nb ? fill(S.ending.truthNb, { name: nm(C.nb) }) : '', lines: [fill(S.ending.truthHead, { time: C.T }), fill(S.ending.truthBody, { name: r.name, nameUn: r.name + josa(r.name, '은', '는') })], why: r.why, dy: S.ending.dyTruth };
       }
       case 'page': {
-        const order = S.roles.filter(r => r.id !== C.culprit).map(r => r.id).concat(C.culprit ? [C.culprit] : []);
+        const torn = [C.nb, C.culprit].filter(Boolean), order = S.roles.map(r => r.id).filter(r => !torn.includes(r)).concat(torn);
         if (s.k === 0) return { ...p, who: 'pre', title: '8번의 수첩', head: '첫 장', text: S.ending.pagePreface };
         if (s.k >= 8 || !order[s.k - 1]) return { ...p, who: 'last', title: '8번의 수첩', head: '마지막 장', text: S.ending.pageLast };
         const r = S.roles.find(x => x.id === order[s.k - 1]);
-        return { ...p, who: r.id, title: '8번의 수첩', head: `${r.no}번에게`, text: r.page, torn: r.id === C.culprit, time: C.times ? C.times[r.id] : '' };
+        return { ...p, who: r.id, title: '8번의 수첩', head: `${r.no}번에게`, text: r.page, torn: torn.includes(r.id), time: C.times ? C.times[r.id] : '' };
       }
-      case 'grid': return { ...p, talk: !!s.talk, sub: s.talk ? S.ending.talkSub : '', flips: C.ids.reduce((n, r) => n + flipsFor(S, st, r).length, 0), flipT: S.ending.flips, flipS: S.ending.flipsSub, rows: gridFor(S, C, st), anon: C.fin.anon, hidden: S.ending.gridHidden, heads: { d1: S.debates.d1.title, d2: S.debates.d2.title, d3: S.debates.d3.title, d4: S.debates.d4.title } };
+      case 'grid': return { ...p, talk: !!s.talk, sub: s.talk ? S.ending.talkSub : '', flips: C.ids.reduce((n, r) => n + flipsFor(S, st, r).length, 0), flipM: (m => m ? fill(S.ending.flipsMaj, { m }) : '')(C.ids.reduce((n, r) => n + flipsFor(S, st, r).filter(f => toMajority(C, f)).length, 0)), flipT: S.ending.flips, flipS: S.ending.flipsSub, rows: gridFor(S, C, st), anon: C.fin.anon, hidden: S.ending.gridHidden, heads: { d1: S.debates.d1.title, d2: S.debates.d2.title, d3: S.debates.d3.title, d4: S.debates.d4.title } };
       case 'mask': return { ...p, text: S.ending.mask };
       case 'speech': {
         const T = S.ending.toYs, a = (st.ans['d4-2'] || {}).ys, dead = (C.O === 'O1' || C.O === 'O2') && C.fin.pick === 'ys';
@@ -372,7 +428,7 @@
         }) };
       }
       case 'last': return { ...p, q: S.ending.lastQ };
-      case 'credits': return { ...p, lines: C.ids.map(r => ({ r, t: String(((st.ans.last || {})[r]) || '').slice(0, 60) })), gm: String(st.lastGm || '').slice(0, 60) };
+      case 'credits': return { ...p, lines: C.ids.map(r => ({ r, t: String(((st.ans.last || {})[r]) || '').slice(0, 60) })), gm: String(st.lastGm || '').slice(0, 60), rec: recordFor(S, C) };
       default: return p;
     }
   }
@@ -418,9 +474,9 @@
       } else if (st.p2sig) { await Promise.all(st.ids.map(r => ROLE(GM.code, r).update({ p2: null, culprit: false }).catch(() => {}))); st.p2sig = ''; saveSt(); }
       // 약속한 표와 '나만 보는 기록'도 각자의 책자에만
       if (I.offer != null) {
-        const deal = target >= I.fin && C.deal ? C.deal : null, mir = target >= I.grid;
-        const x = Object.fromEntries(st.ids.map(r => [r, { deal: deal && deal.acc.includes(r) ? { to: deal.to[r], t: fill(S.deal.locked, { to: S.roles.find(y => y.id === deal.to[r]).name }) } : null, mirror: mir ? { flips: flipsFor(S, st, r), end: flipsFor(S, st, r).length ? S.ending.mirrorEnd : S.ending.mirrorNone } : null }]));
-        const sig = Object.values(x).some(v => v.deal || v.mirror) ? JSON.stringify(x) : '';
+        const deal = target >= I.fin && C.deal ? C.deal : null, mir = target >= I.grid, ask = I.self != null && target >= I.self;
+        const x = Object.fromEntries(st.ids.map(r => [r, { deal: deal && deal.acc.includes(r) ? { to: deal.to[r], t: fill(S.deal.locked, { to: S.roles.find(y => y.id === deal.to[r]).name }) } : null, mirror: mir ? { flips: flipsFor(S, st, r), end: flipsFor(S, st, r).length ? S.ending.mirrorEnd : S.ending.mirrorNone } : null, ask: ask ? selfFor(S, C, st, r) : null }]));
+        const sig = Object.values(x).some(v => v.deal || v.mirror || v.ask) ? JSON.stringify(x) : '';
         if ((st.xsig || '') !== sig) { await Promise.all(st.ids.map(r => ROLE(GM.code, r).update(x[r]).catch(() => {}))); st.xsig = sig; saveSt(); }
       }
       const pl = payloadFor(S, target, C, st), board = boardFor(S, target, C, st);
@@ -490,7 +546,7 @@
         await SEC(c).set({ cast: {}, names: {}, at: now() });
         await Promise.all(Object.keys(GM.players || {}).map(pid => P(c, pid).delete().catch(() => {})));
       } else {
-        await Promise.all(Object.keys(GM.sec.cast || {}).map(r => ROLE(c, r).update({ note: null, p2: null, culprit: false, deal: null, mirror: null }).catch(() => {})));
+        await Promise.all(Object.keys(GM.sec.cast || {}).map(r => ROLE(c, r).update({ note: null, p2: null, culprit: false, deal: null, mirror: null, ask: null }).catch(() => {})));
         await Promise.all(Object.entries(GM.players || {}).filter(([, p]) => p.opened).map(([pid]) => P(c, pid).update({ opened: false }).catch(() => {})));
       }
       GM.st = blankSt(); saveSt();
@@ -569,7 +625,7 @@
       case 'rules': return '규칙';
       case 'intro': return '참가자 소개';
       case 'day': return DAYS[s.n] + ' 타이틀';
-      case 'deb': { const D = S.debates[s.d]; return `${D.day}일 토론 · ${D.title} · ${{ open: '1차 익명 투표', talk: '토론 4분', final: '최종 기명 투표', res: '결과와 표식' }[s.step]}`; }
+      case 'deb': { const D = S.debates[s.d]; return `${D.day}일 토론 · ${D.title} · ${{ open: '1차 익명 투표', talk: `토론 ${s.timer || (S.scenes[i] || {}).timer || 5}분`, final: '최종 기명 투표', res: s.d === 'd4' ? '결과' : '결과와 표식' }[s.step]}`; }
       case 'night': return S.nights['n' + s.n].title;
       case 'morn': return s.title;
       case 'talk': return s.title + ` (${s.timer}분)`;
@@ -583,6 +639,9 @@
       case 'page': return '8번의 수첩 · ' + (s.k === 0 ? '첫 장' : s.k === 8 ? '마지막 장' : s.k + '번째 페이지');
       case 'dealres': return '마지막 제안의 답';
       case 'grid': return s.talk ? `대화 (${s.timer}분) · 너 그때 왜 그랬어?` : '너의 말과 너의 선택';
+      case 'decl': return '8번의 선전포고';
+      case 'ret': return '번호 반납 · 모두 누르면 넘기세요';
+      case 'self': return `너에게만 하는 질문 (${s.timer}분)`;
       case 'again': return s.step === 'ask' ? '첫째 날 질문, 본인으로 다시' : '처음의 답과 지금의 답';
       case 'mask': return '가면을 벗는다';
       case 'speech': return '주최자의 말 · 글이 다 나오면 화면이 한 번 바뀌어요';
@@ -624,7 +683,7 @@
     if (q) {
       const ans = GM.st.ans[q.id] || {};
       const who = q.kind === 'n1' || q.kind === 'n2' ? ids : ids;
-      const lbl = { deb: q.round === 1 ? '1차 익명 투표' : '최종 기명 투표 · 넘기면 안 고른 사람도 표식을 받아요', n1: '첫째 밤 · 표식 있는 사람만 제안을 받아요', n2: '둘째 밤 · 표식 있는 사람만 제안을 받아요', n3: '셋째 밤 · 쪽지와 세 가지 선택', fin: q.again ? '동점 재투표' : '최종 투표', offer: '마지막 제안 · 모두에게 같은 제안이 가요', re: '첫째 날 질문, 본인으로 다시', last: '마지막 질문' }[q.kind];
+      const lbl = { deb: q.round === 1 ? '1차 익명 투표' : q.d === 'd4' ? '최종 기명 투표 · 이번에는 표식이 없어요' : '최종 기명 투표 · 넘기면 안 고른 사람도 표식을 받아요', ret: '번호 반납', n1: q.tempt ? '첫째 밤 · 아무도 표식이 없어서 모두 제안을 받아요' : '첫째 밤 · 표식 있는 사람만 제안을 받아요', n2: '둘째 밤 · 표식 있는 사람만 제안을 받아요', n3: '셋째 밤 · 쪽지와 세 가지 선택', fin: q.again ? '동점 재투표' : '최종 투표', offer: '마지막 제안 · 모두에게 같은 제안이 가요', re: '첫째 날 질문, 본인으로 다시', last: '마지막 질문' }[q.kind];
       h += `<section class="card"><h2>${esc(lbl)}</h2>${chipsFor(room, who, r => ans[r] != null, '다음 장면으로 넘기면 투표가 마감돼요. 누가 무엇을 골랐는지는 정답 탭에서 볼 수 있어요.')}`;
       if (q.kind === 'deb' && q.d !== 'd4') {
         const v = ((GM.st.npc || {})[q.d] || {})[q.round] || NPC_DEF[q.d];
@@ -677,7 +736,7 @@
     if (si >= 0 && ids.length) {
       const C = calc(S, Object.assign({}, st, { ids }), si), nm = r => roleOf(room, r).name;
       h += `<section class="card ans"><h2>지금까지</h2><div class="mdt"><table><thead><tr><th>인물</th><th>표식</th>${C.times ? '<th>쪽지</th>' : ''}${C.choice ? '<th>셋째 밤</th>' : ''}</tr></thead><tbody>${(C.order || ids).map(r => `<tr${r === C.culprit ? ' class="cu"' : ''}><td>${esc(roleOf(room, r).no)} ${esc(nm(r))}</td><td>${C.m[r] || 0}</td>${C.times ? `<td>${esc(C.times[r])}</td>` : ''}${C.choice ? `<td>${esc(S.nights.n3.choices[C.choice[r] - 1])}${r === C.culprit ? ' · <b>범인</b>' : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
-      if (C.choice) h += `<p class="hint">${C.culprit ? `범인: <b>${esc(nm(C.culprit))}</b> (${esc(C.T)})` : '범인 없음 · 8번의 죽음은 연극'}</p>`;
+      if (C.choice) h += `<p class="hint">${C.culprit ? `범인: <b>${esc(nm(C.culprit))}</b> (${esc(C.T)})${C.nb ? ` · 같이 찢긴 페이지: ${esc(nm(C.nb))} (${esc(C.nbT)})` : ''}` : '범인 없음 · 8번의 죽음은 연극'}</p>`;
       else if (C.times) h += `<p class="hint">셋째 밤 선택은 넷째 날 아침에 확정돼요. 지금 들어온 선택: ${Object.entries((st.ans.n3 || {})).map(([r, v]) => `${esc(nm(r))} ${v}`).join(', ') || '없음'}</p>`;
       if (st.ans.offer) { const ya = ids.filter(r => (st.ans.offer[r] || {}).acc); h += `<p class="hint">마지막 제안을 받은 사람: <b>${ya.map(r => `${esc(nm(r))} → ${esc(nm(partnerOf(S, ids, r)))}`).join(', ') || '없음'}</b></p>`; }
       if (C.fin && C.O) h += `<p class="hint">결과: <b>${esc(C.O)}</b> · 지목 ${esc(C.fin.pick === 'none' ? '범인 없음' : nm(C.fin.pick))}</p>`;
@@ -791,7 +850,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
   }
   function fitStage() {
     const run = () => {
-      const stage = $('#stage'), st = stage && stage.querySelector('.st'); if (!st) return;
+      const stage = $('#stage'), st = stage && stage.querySelector('.st'); if (!st || st.classList.contains('credits')) return;
       const kids = [...st.children]; kids.forEach(k => { k.style.zoom = ''; });
       for (let i = 0; i < 3; i++) {
         const H = stage.clientHeight, h = st.scrollHeight, W = stage.clientWidth, w = st.scrollWidth;
@@ -813,7 +872,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
     const room = SC.room, el = $('#stage'), scr = $('#scr');
     if (room.phase === 'closed') { scr.classList.add('full'); el.innerHTML = `<div class="st st-closed"><div><div class="closed-t">CLOSED</div><h1>오늘은 여기까지</h1><p>함께해 주셔서 고맙습니다.</p><p class="sm">심판이 새 방을 만들면 이 화면이 자동으로 넘어가요.</p></div></div>`; return; }
     const s = room.scene || { type: 'lobby' }, roles = room.roles || [];
-    const full = { lobby: 1, brief: 1, narr: 1, day: 1, night: 1, mem: 1, res: 1, truth: 1, page: 1, dealres: 1, offer: 1, again: 1, grid: 1, mask: 1, speech: 1, epi: 1, last: 1, credits: 1 }[s.type] || (s.type === 'morn' && s.n === 4);
+    const full = { lobby: 1, brief: 1, narr: 1, day: 1, night: 1, mem: 1, res: 1, truth: 1, page: 1, decl: 1, ret: 1, self: 1, dealres: 1, offer: 1, again: 1, grid: 1, mask: 1, speech: 1, epi: 1, last: 1, credits: 1 }[s.type] || (s.type === 'morn' && s.n === 4);
     scr.classList.toggle('full', !!full);
     scr.classList.toggle('dark', s.type === 'night' || s.type === 'mask' || s.type === 'offer' || (s.type === 'morn' && s.n === 4));
     const sp = room.spot ? (room.board || []).find(b => b.id === room.spot) : null;
@@ -832,6 +891,23 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
       case 'narr':
         el.innerHTML = `<div class="st st-host"><div><div class="host-mask">${ico('mask')}</div><div class="host-k">주최자</div><div class="lines host" id="lines"></div><div class="dy-intro" id="dyi">${EB.suit(room.npc)}<div><b>8번 · 한도윤</b><p>${esc(s.dy)}</p></div></div></div></div>`;
         typeLines($('#lines'), s.lines || [], { sound: true, speed: 46, pause: 1000, done: () => { const d = $('#dyi'); if (d) d.classList.add('show'); } });
+        return;
+      case 'decl':
+        el.innerHTML = `<div class="st st-host st-decl"><div>${EB.suit(room.npc)}<div class="host-k">8번 · 한도윤</div><div class="lines" id="lines"></div></div></div>`;
+        EB.Sound.beat();
+        typeLines($('#lines'), s.lines || [], { sound: true, speed: 58, pause: 1300 });
+        return;
+      case 'ret': {
+        const live = roles.filter(r => (SC.sec.cast || {})[r.id]), ans = room.ans || {}, nms = SC.sec.names || {};
+        el.innerHTML = `<div class="st st-host st-ret"><div><div class="lines" id="lines"></div><div class="grid8 rets">${live.map(r => `<div data-r="${r.id}" class="who ret ${ans[r.id] ? 'off' : ''}">${EB.suit(r)}<b>${esc(nms[r.id] || r.name)}</b></div>`).join('')}</div></div></div>`;
+        EB.Sound.chime();
+        typeLines($('#lines'), s.lines || [], { sound: true, speed: 54, pause: 1200 });
+        return;
+      }
+      case 'self':
+        el.innerHTML = `<div class="st st-host st-self"><div><div class="lines" id="lines"></div><div class="bigtime sm" id="bigtime">--:--</div></div></div>`;
+        EB.Sound.night();
+        typeLines($('#lines'), s.lines || [], { speed: 58, pause: 1200 });
         return;
       case 'rules': el.innerHTML = `<div class="st st-rules"><div><h1>규칙</h1><ol class="rules">${(s.rules || []).map(r => `<li><span>${EB.inline(r)}</span></li>`).join('')}</ol><div class="place">${md(s.place)}</div></div></div>`; return;
       case 'intro': el.innerHTML = `<div class="st st-intro"><div><h1>${esc(s.title)}</h1><p>${esc(s.sub)}</p><div class="grid8">${allSeats(room).map(r => `<div class="who">${EB.suit(r)}<b>${esc(r.npc ? '한도윤' : r.name)}</b><small>${esc(r.tag)}</small></div>`).join('')}</div></div></div>`; return;
@@ -857,14 +933,14 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
       case 'truth': {
         if (s.none) { el.innerHTML = `<div class="st st-truth"><div><h2>진상</h2>${EB.suit(room.npc, 'alive')}<div class="lines" id="lines"></div></div></div>`; typeLines($('#lines'), s.lines, { sound: true, speed: 48, pause: 1000 }); return; }
         const r = roleOf(room, s.culprit);
-        el.innerHTML = `<div class="st st-truth cu"><div class="tr-g"><div class="tr-l">${EB.suit(r)}<div class="tr-n">${esc(r.no)}번 ${esc(r.name)}</div><div class="tr-t">${esc(s.T)}</div></div><div><h2>진상</h2><div class="lines" id="lines"></div><blockquote class="why" id="why">"${esc(s.why)}"</blockquote><p class="dyt" id="dyt">${esc(s.dy)}</p></div></div></div>`;
+        el.innerHTML = `<div class="st st-truth cu"><div class="tr-g"><div class="tr-l">${EB.suit(r)}<div class="tr-n">${esc(r.no)}번 ${esc(r.name)}</div><div class="tr-t">${esc(s.T)}</div></div><div><h2>진상</h2><div class="lines" id="lines"></div><blockquote class="why" id="why">"${esc(s.why)}"</blockquote>${s.nb ? `<p class="dyt nbl" id="nbl">${esc(s.nb)}</p>` : ''}<p class="dyt" id="dyt">${esc(s.dy)}</p></div></div></div>`;
         EB.Sound.chord();
-        typeLines($('#lines'), s.lines, { sound: true, speed: 48, pause: 900, done: () => { const w = $('#why'); if (w) w.classList.add('show'); setTimeout(() => { const d = $('#dyt'); if (d) d.classList.add('show'); }, 2200); } });
+        typeLines($('#lines'), s.lines, { sound: true, speed: 48, pause: 900, done: () => { const w = $('#why'); if (w) w.classList.add('show'); ['nbl', 'dyt'].filter(k => $('#' + k)).forEach((k, i) => setTimeout(() => { const d = $('#' + k); if (d) d.classList.add('show'); }, 2200 + i * 2200)); } });
         return;
       }
       case 'page': {
         const r = s.who && s.who !== 'pre' && s.who !== 'last' ? roleOf(room, s.who) : null;
-        el.innerHTML = `<div class="st st-page"><div class="nb ${s.torn ? 'torn' : ''} ${s.who === 'last' ? 'last' : ''}"><div class="nb-top"><span>${esc(s.title)}</span>${s.torn ? '<em>주머니에서 나온 한 장</em>' : ''}</div><div class="nb-head">${r ? `<span class="nbno" style="--c:${esc(r.color)}">${esc(r.no)}</span>` : ''}${esc(s.head)}</div><p class="nb-text" id="nbt"></p></div></div>`;
+        el.innerHTML = `<div class="st st-page"><div class="nb ${s.torn ? 'torn' : ''} ${s.who === 'last' ? 'last' : ''}"><div class="nb-top"><span>${esc(s.title)}</span>${s.torn ? '<em>주머니에서 나온 두 장 중 하나</em>' : ''}</div><div class="nb-head">${r ? `<span class="nbno" style="--c:${esc(r.color)}">${esc(r.no)}</span>` : ''}${esc(s.head)}</div><p class="nb-text" id="nbt"></p></div></div>`;
         EB.Sound.flip();
         typeLines($('#nbt'), [s.text], { speed: 55, delay: 700 });
         return;
@@ -872,7 +948,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
       case 'grid': {
         const rows = s.rows || [], H2 = s.heads || {};
         const L = [['d1', H2.d1], ['n1', '첫째 밤'], ['d2', H2.d2], ['n2', '둘째 밤'], ['d3', H2.d3], ['n3', '셋째 밤'], ['d4', H2.d4], ['deal', '마지막 제안'], ['fin', '최종 투표'], ['marks', '남은 표식']];
-        const top = s.talk ? `<div class="gt-h"><h1>${esc(s.title)}<small>${esc(s.sub)}</small></h1><div class="bigtime sm" id="bigtime">--:--</div></div>` : `<div class="gt-h"><h1>${esc(s.title)}</h1><div class="flipn"><b>${esc(s.flips)}번</b><span>${esc(s.flipT)}<small>${esc(s.flipS)}</small></span></div></div>`;
+        const top = s.talk ? `<div class="gt-h"><h1>${esc(s.title)}<small>${esc(s.sub)}</small></h1><div class="bigtime sm" id="bigtime">--:--</div></div>` : `<div class="gt-h"><h1>${esc(s.title)}</h1><div class="flipn"><b>${esc(s.flips)}번</b><span>${esc(s.flipT)}${s.flipM ? `<br><i>${esc(s.flipM)}</i>` : ''}<small>${esc(s.flipS)}</small></span></div></div>`;
         if (s.talk) EB.Sound.chime();
         el.innerHTML = `<div class="st st-grid ${s.talk ? 'talk' : ''}"><div>${top}<div class="gt"><table><thead><tr><th></th>${rows.map(x => `<th style="--c:${esc(roleOf(room, x.r).color)}"><span>${esc(roleOf(room, x.r).no)}</span>${esc(roleOf(room, x.r).name)}</th>`).join('')}</tr></thead><tbody>${L.map(([k, l], i) => `<tr style="animation-delay:${.25 + i * .35}s"><th>${esc(l)}</th>${k === 'fin' && s.anon ? `<td colspan="${rows.length}" class="hid">${esc(s.hidden)}</td>` : rows.map(x => `<td class="${(k === 'n3' && /막으러/.test(x[k])) || (k === 'deal' && x.took) ? 'red' : ''}">${k === 'marks' ? `<span class="mkn">${'<i></i>'.repeat(Math.min(x.marks, 6))}${x.marks ? '' : '0'}</span>` : esc(x[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div></div>`;
         return;
@@ -885,11 +961,12 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
         return;
       }
       case 'dealres': {
-        el.innerHTML = `<div class="st st-dealres"><div><div class="host-k">${esc(s.title)}</div><div class="lines host sm" id="lines"></div><div class="dls" id="dls">${(s.rows || []).map(x => `<div class="dlc" data-a="${x.acc ? 1 : 0}">${suitOf(room, x.r)}<b>${esc(roleOf(room, x.r).name)}</b><div class="dlr"><span>${x.to ? esc(roleOf(room, x.to).name) + '에게 투표하면' : ''}</span><em>${x.acc ? (x.dead ? '받아들였다<br><small>지목되어 무효</small>' : '받아들였다') : x.ans ? '거절했다' : '답하지 않았다'}</em></div></div>`).join('')}</div><p class="dl-end" id="dle">${esc(s.end)}</p></div></div>`;
+        el.innerHTML = `<div class="st st-dealres"><div><div class="host-k">${esc(s.title)}</div><div class="lines host sm" id="lines"></div><div class="dls" id="dls">${(s.rows || []).map(x => `<div class="dlc" data-a="${x.acc ? 1 : 0}">${suitOf(room, x.r)}<b>${esc(roleOf(room, x.r).name)}</b><div class="dlr"><span>${x.to ? esc(roleOf(room, x.to).name) + '에게 투표하면' : ''}</span><em>${x.acc ? (x.dead ? '받아들였다<br><small>지목되어 무효</small>' : '받아들였다') : x.ans ? '거절했다' : '답하지 않았다'}</em></div></div>`).join('')}</div><p class="dl-end" id="dle">${esc(s.end)}</p>${s.cross ? `<p class="dl-end x" id="dlx">${esc(s.cross)}</p>` : ''}</div></div>`;
         typeLines($('#lines'), s.lines || [], { sound: true, speed: 46, pause: 800, done: () => {
           const cs = [...document.querySelectorAll('#dls .dlc')];
           cs.forEach((c, i) => setTimeout(() => { if (!c.isConnected) return; c.classList.add('show'); if (c.dataset.a === '1') EB.Sound.stamp(); else EB.Sound.flip(); }, 500 + i * 900));
           setTimeout(() => { const e = $('#dle'); if (e) { e.classList.add('show'); EB.Sound.chord(); } }, 1100 + cs.length * 900);
+          setTimeout(() => { const e = $('#dlx'); if (e) { e.classList.add('show'); EB.Sound.beat(); } }, 5200 + cs.length * 900);
         } });
         return;
       }
@@ -933,7 +1010,10 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
         return;
       }
       case 'credits': {
-        el.innerHTML = `<div class="st credits"><div class="roll" id="roll"><h1>${TITLE}</h1>${(s.lines || []).map(x => `<div class="cr"><b>${esc(roleOf(room, x.r).name)}</b><p>${esc(x.t || '……')}</p>${SC.sec.names && SC.sec.names[x.r] && SC.sec.names[x.r] !== roleOf(room, x.r).name ? `<small>${esc(SC.sec.names[x.r])}</small>` : ''}</div>`).join('')}<div class="cr host"><b>원준 · 주최자</b><p>${esc(s.gm || '……')}</p></div><div class="cr-end">끝<br><small>노코멘트 보겜 월드</small></div></div></div>`;
+        el.innerHTML = `<div class="st credits"><div class="roll" id="roll"><h1>${TITLE}</h1>${(s.lines || []).map(x => `<div class="cr"><b>${esc(roleOf(room, x.r).name)}</b><p>${esc(x.t || '……')}</p>${SC.sec.names && SC.sec.names[x.r] && SC.sec.names[x.r] !== roleOf(room, x.r).name ? `<small>${esc(SC.sec.names[x.r])}</small>` : ''}</div>`).join('')}<div class="cr host"><b>원준 · 주최자</b><p>${esc(s.gm || '……')}</p></div>${s.rec ? `<div class="cr rec"><b>${esc(s.rec.h1)}</b><p>${esc(s.rec.t1)}</p></div><div class="cr rec"><b>${esc(s.rec.h2)}</b><p>${esc(s.rec.t2)} ${esc(s.rec.best)} <u></u></p></div>` : ''}<div class="cr-end">끝<br><small>노코멘트 보겜 월드</small></div></div></div>`;
+        // 화면 하나를 11초에 지나가고, 마지막 기록과 '끝'에서 멈춰요
+        const go = () => { const ro = $('#roll'), H = $('#stage').clientHeight; if (!ro) return; const d = Math.max(0, ro.scrollHeight - H); ro.style.setProperty('--d', -d + 'px'); ro.style.animationDuration = Math.max(8, d / H * 11).toFixed(1) + 's'; ro.classList.add('go'); };
+        requestAnimationFrame(() => setTimeout(go, 400));
         EB.Sound.end(); return;
       }
       default: el.innerHTML = '';
@@ -941,9 +1021,9 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
   }
   function scrDeb(room, s, el) {
     const ans = room.ans || {}, live = (room.roles || []).filter(r => (SC.sec.cast || {})[r.id]);
-    const head = `<div class="deb-k">${esc(DAYS[s.day])} 토론 · ${esc(s.title)}</div><h1 class="deb-q">${esc(s.q)}</h1>`;
+    const head = `<div class="deb-k">${esc(DAYS[s.day])} 토론 · ${esc(s.title)}</div><h1 class="deb-q">${esc(s.q)}</h1>${s.ex && s.step !== 'res' ? `<p class="deb-ex">${esc(s.ex)}</p>` : ''}`;
     if (s.step === 'open' || s.step === 'final') {
-      el.innerHTML = `<div class="st st-deb"><div>${head}<div class="ab"><span class="a">${esc(s.a)}</span><em>vs</em><span class="b">${esc(s.b)}</span></div>${s.c1 && s.step === 'final' ? `<p class="c1">1차 익명 투표 ${esc(s.a)} ${s.c1.a} : ${s.c1.b} ${esc(s.b)}</p>` : ''}<p class="mute">${s.step === 'open' ? '1차 투표 · 익명 · 숫자만 공개된다' : '최종 투표 · 기명 · 소수 편에 선 사람은 붉은 표식을 받는다'}</p><div class="voted8">${live.map(r => `<span data-r="${r.id}" class="${ans[r.id] ? 'on' : ''}">${esc(r.no)}</span>`).join('')}${s.npc ? '<span class="on npc">8</span>' : ''}</div></div></div>`;
+      el.innerHTML = `<div class="st st-deb"><div>${head}<div class="ab"><span class="a">${esc(s.a)}</span><em>vs</em><span class="b">${esc(s.b)}</span></div>${s.c1 && s.step === 'final' ? `<p class="c1">1차 익명 투표 ${esc(s.a)} ${s.c1.a} : ${s.c1.b} ${esc(s.b)}</p>` : ''}<p class="mute">${s.step === 'open' ? '1차 투표 · 익명 · 숫자만 공개된다' : s.npc ? '최종 투표 · 기명 · 소수 편에 선 사람은 붉은 표식을 받는다' : '최종 투표 · 기명 · 이번에는 표식이 없다'}</p><div class="voted8">${live.map(r => `<span data-r="${r.id}" class="${ans[r.id] ? 'on' : ''}">${esc(r.no)}</span>`).join('')}${s.npc ? '<span class="on npc">8</span>' : ''}</div></div></div>`;
       if (s.step === 'final') EB.Sound.beat();
       return;
     }
@@ -954,7 +1034,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
     const x = s.res || { A: [], B: [], marked: [] };
     const side = (k, list) => `<div class="side ${x.win === k ? 'win' : ''}"><h3>${esc(debAns(s, k))}<em>${k === 'a' ? x.ta : x.tb}</em></h3><div class="suits">${list.map(r => `<div class="sm-s ${x.marked.includes(r) ? 'marked' : ''}">${suitOf(room, r)}<b>${esc(roleOf(room, r).name)}</b></div>`).join('')}${x.npc2 === k ? `<div class="sm-s">${EB.suit(room.npc)}<b>8번</b></div>` : ''}</div></div>`;
     const noneN = (x.none || []);
-    el.innerHTML = `<div class="st st-deb res"><div>${head}<div class="sides">${side('a', x.A)}${side('b', x.B)}</div>${noneN.length ? `<p class="mute">고르지 않음: ${noneN.map(r => esc(roleOf(room, r).name)).join(', ')} · 표식</p>` : ''}<div class="eff" id="eff"><span>${x.tie ? '동점 · 8번이 고른 쪽이 이긴다' : '이긴 쪽'} · <b>${esc(debAns(s, x.win))}</b></span><p>${esc(x.eff)}</p></div></div></div>`;
+    el.innerHTML = `<div class="st st-deb res"><div>${head}<div class="sides">${side('a', x.A)}${side('b', x.B)}</div>${noneN.length ? `<p class="mute">고르지 않음: ${noneN.map(r => esc(roleOf(room, r).name)).join(', ')}${s.npc ? ' · 표식' : ''}</p>` : ''}<div class="eff" id="eff"><span>${x.tie ? (s.npc ? '동점 · 8번이 고른 쪽이 이긴다' : '동점 · 1차 투표에서 많았던 쪽이 이긴다') : '이긴 쪽'} · <b>${esc(debAns(s, x.win))}</b></span><p>${esc(x.eff)}</p></div></div></div>`;
     setTimeout(() => { el.querySelectorAll('.sm-s.marked').forEach((m, i) => setTimeout(() => { m.classList.add('hit'); EB.Sound.stamp(); }, i * 450)); }, 1200);
     setTimeout(() => { const e = $('#eff'); if (e) e.classList.add('show'); }, 1800 + x.marked.length * 450);
   }
@@ -967,7 +1047,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
       typeLines($('#lines'), s.lines, { sound: true, speed: 52, pause: 1100, done: () => { const n = $('#nr'); if (n) n.classList.add('show'); } });
       return;
     }
-    el.innerHTML = `<div class="st st-morn"><div><div class="no">${ico('sun')} ${esc(s.title)}</div><div class="lines host" id="lines"></div>${s.n === 3 ? `<div class="reveals" id="rv">${(s.reveals || []).map(x => `<div class="rvl">${suitOf(room, x.r)}<div><span>${esc(roleOf(room, x.r).no)}번의 신청서</span><p>"${esc(x.t)}"</p></div></div>`).join('') || '<p class="mute">공개된 신청서가 없다. 아무도 친구의 비밀을 팔지 않았다.</p>'}${s.countLine ? `<p class="cnt">${esc(s.countLine)}</p>` : ''}</div>` : ''}<div id="dlt" class="dlt">${delta}</div></div></div>`;
+    el.innerHTML = `<div class="st st-morn"><div><div class="no">${ico('sun')} ${esc(s.title)}</div><div class="lines host" id="lines"></div>${s.n === 3 ? `<div class="reveals" id="rv">${(s.reveals || []).map(x => `<div class="rvl${x.r ? '' : ' anon'}">${x.r ? suitOf(room, x.r) : '<div class="qsuit">?</div>'}<div><span>${x.r ? esc(roleOf(room, x.r).no) + '번의 신청서' : '이름을 가린 신청서'}</span><p>"${esc(x.t)}"</p></div></div>`).join('') || '<p class="mute">공개된 신청서가 없다. 아무도 친구의 비밀을 팔지 않았다.</p>'}${s.countLine ? `<p class="cnt">${esc(s.countLine)}</p>` : ''}</div>` : ''}<div id="dlt" class="dlt">${delta}</div></div></div>`;
     EB.Sound.morning();
     typeLines($('#lines'), s.lines || [], { sound: true, speed: 46, pause: 900, done: () => { ['rv', 'dlt'].forEach((k, i) => setTimeout(() => { const n = $('#' + k); if (n) { n.classList.add('show'); EB.Sound.flip(); fitStage(); } }, i * 1400)); } });
   }
@@ -1011,7 +1091,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
   function scrUpdate() {
     if (!SC.room || !$('#stage')) return;
     const room = SC.room, s = room.scene || {};
-    const live = ['lobby', 'night', 'last', 'fin', 'offer'].includes(s.type) || (s.type === 'again' && s.step === 'ask') || (s.type === 'deb' && (s.step === 'open' || s.step === 'final'));
+    const live = ['lobby', 'night', 'last', 'fin', 'offer', 'ret'].includes(s.type) || (s.type === 'again' && s.step === 'ask') || (s.type === 'deb' && (s.step === 'open' || s.step === 'final'));
     const kStage = JSON.stringify([room.phase === 'closed', room.ep || 0, s, room.spot, s.type === 'lobby' ? [SC.players, SC.sec] : live ? SC.sec.cast : 0, s.type === 'talk' ? room.whOpen : 0, room.board && s.type === 'ev' ? room.board.length : 0]);
     if (SC.keys.stage !== kStage) { SC.keys.stage = kStage; scrStage(); fitStage(); }
     if (live) scrLive();
@@ -1030,6 +1110,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
     const tot = (room.roles || []).filter(r => cast[r.id]).length || 7, n = Object.keys(ans).length;
     const ln = $('#liven'); if (ln) ln.textContent = n + ' / ' + tot;
     document.querySelectorAll('.voted8 span[data-r]').forEach(el => { const on = !!ans[el.dataset.r]; if (on !== el.classList.contains('on')) el.classList.toggle('on', on); });
+    document.querySelectorAll('.st-ret .who[data-r]').forEach(el => { if (ans[el.dataset.r] && !el.classList.contains('off')) { el.classList.add('off'); EB.Sound.chime(); } });
     document.querySelectorAll('.st-fin .who[data-r]').forEach(el => { const on = !!ans[el.dataset.r]; if (on !== el.classList.contains('voted')) el.classList.toggle('voted', on); });
   }
   let lastTick = -1;
@@ -1239,7 +1320,8 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
     if (s.type === 'res' && s.dead && s.dead === PL.role) return `<div class="watch dead"><div><b>집으로 돌아가지 못했다</b><span>${esc(s.line || '')}</span></div></div>`;
     if (s.type === 'res' && s.O === 'O5' && s.pick === PL.role) return `<div class="watch dead"><div><b>너는 방금 죽었다. 친구들의 손으로.</b><span>…그리고 문이 열렸다. 8번이 걸어 들어왔다.</span></div></div>`;
     if (s.type === 'grid' && s.talk) return `<div class="watch">${ico('users')}<div><b>${esc(s.title)}</b><span>휴대폰은 내려놓고 서로에게 물어보세요</span></div></div>`;
-    if (['dealres', 'narr', 'rules', 'intro', 'day', 'morn', 'res', 'truth', 'page', 'grid', 'mask', 'speech', 'epi', 'credits'].includes(s.type) || (s.type === 'again' && s.step === 'res') || (s.type === 'deb' && (s.step === 'talk' || s.step === 'res'))) return `<div class="watch">${ico('tv')}<div><b>화면을 봐 주세요</b><span>${esc(s.title || '')}</span></div></div>`;
+    if (s.type === 'self') { const a = PL.book && PL.book.ask; return a ? `<section class="selfq"><div class="p2-k">너에게만 하는 질문</div><p class="sq-a">${esc(a.a)}</p><p class="sq-q">${esc(a.q)}</p><p class="hint">이 질문은 이 휴대폰에만 보여요. 대답은 마음속으로만 해도 돼요.</p></section>` : `<div class="wait"><div class="spin"></div><p>질문이 오는 중…</p></div>`; }
+    if (['dealres', 'decl', 'narr', 'rules', 'intro', 'day', 'morn', 'res', 'truth', 'page', 'grid', 'mask', 'speech', 'epi', 'credits'].includes(s.type) || (s.type === 'again' && s.step === 'res') || (s.type === 'deb' && (s.step === 'talk' || s.step === 'res'))) return `<div class="watch">${ico('tv')}<div><b>화면을 봐 주세요</b><span>${esc(s.title || '')}</span></div></div>`;
     return '';
   }
   function plBook() {
@@ -1250,7 +1332,7 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
     const b = PL.book, r = roleOf(room, PL.role);
     if (!opened()) return `<div class="env" id="env"><div class="env-box"><p class="inv">${esc(b.invite || '')}<br><b>${esc(b.inviteLine || '')}</b></p><button class="wax" style="--c:${esc(r.color)}" data-act="pl-open" aria-label="봉인 뜯기">${esc(r.no)}</button></div><h2>${esc(r.name)}에게 온 초대장</h2><p>봉인을 누르면 책자가 열려요. 다른 사람에게 보여 주지 마세요.</p></div>`;
     let h = `<div class="bk-cover ${b.culprit ? 'culprit' : ''}">${EB.suit(r)}<div><span class="k">${b.culprit ? '당신이 범인입니다' : '참가자 책자 · 비밀'}</span><h1>${esc(b.name)}</h1><div class="tg">${esc(r.no)}번 · ${esc(b.tag)}</div></div></div>`;
-    if (b.mirror) h += `<section class="mirror"><div class="p2-k">나만 보는 기록</div>${(b.mirror.flips || []).map(f => `<div class="mr"><b>${esc(DAYS[f.day])} · ${esc(f.title)}</b><p>익명으로는 <em>${esc(f.from)}</em><br>이름을 걸고는 <em>${esc(f.to)}</em></p></div>`).join('')}<p class="mr-e">${esc(b.mirror.end)}</p></section>`;
+    if (b.mirror) h += `<section class="mirror"><div class="p2-k">나만 보는 기록</div>${(b.mirror.flips || []).map(f => `<div class="mr"><b>${esc(DAYS[f.day])} · ${esc(f.title)}</b><p>익명으로는 <em>${esc(f.from)}</em><br>이름을 걸고는 <em>${esc(f.to)}</em></p></div>`).join('')}<p class="mr-e">${esc(b.mirror.end)}</p>${b.ask && !(room.scene && room.scene.type === 'self') ? `<div class="mr"><b>너에게만 한 질문</b><p>${esc(b.ask.a)}<br><em>${esc(b.ask.q)}</em></p></div>` : ''}</section>`;
     if (b.p2) h += `<section class="p2 ${b.culprit ? 'cu' : ''}"><div class="p2-k">책자 2부 · 그 밤의 기억</div>${md(b.p2.head)}${md(b.p2.body)}<div class="p2-tail">${md(b.p2.tail)}</div></section>`;
     if (b.note) h += `<section class="noteslip"><span class="nk">셋째 밤, 문 아래로 들어온 쪽지</span><p><time>${esc(b.note.time)}</time>, 동쪽 계단참.</p><q>${esc(b.note.line)}</q><i>— 8</i></section>`;
     h += `<div class="bk-lead" style="--c:${esc(r.color)}">${esc(b.lead)}</div>`;
@@ -1301,14 +1383,17 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
     const sent = mine !== undefined ? `<p class="sent">${ico('check')} 보냈어요. 마감 전까지는 바꿀 수 있어요.</p>` : '';
     if (q.kind === 'deb') {
       const pick = PL.pick || mine;
-      return `<div class="card qd"><div class="qk">${esc(q.title)} · ${q.round === 1 ? '1차 투표 · 익명' : '최종 투표 · 기명'}</div><h2 class="qq">${esc(q.q)}</h2><div class="ab2"><button class="${pick === 'a' ? 'sel' : ''}" data-act="pl-pick" data-v="a">${esc(q.a)}</button><button class="${pick === 'b' ? 'sel' : ''}" data-act="pl-pick" data-v="b">${esc(q.b)}</button></div><button class="btn pri big" data-act="pl-send" data-v="deb" ${PL.pick && PL.pick !== mine ? '' : 'disabled'}>${PL.pick && PL.pick !== mine ? esc(PL.pick === 'a' ? q.a : q.b) + ' 보내기' : mine !== undefined ? '보냈어요' : '한쪽을 고르세요'}</button>${sent}<p class="hint">${q.round === 1 ? 'TV에는 숫자만 나와요. 토론 뒤에 최종 투표가 한 번 더 있어요.' : '이름이 공개돼요. 소수 편이면 붉은 표식을 받아요. 고르지 않아도 표식을 받아요.'}</p></div>`;
+      return `<div class="card qd"><div class="qk">${esc(q.title)} · ${q.round === 1 ? '1차 투표 · 익명' : '최종 투표 · 기명'}</div><h2 class="qq">${esc(q.q)}</h2>${q.ex ? `<p class="qex">${esc(q.ex)}</p>` : ''}<div class="ab2"><button class="${pick === 'a' ? 'sel' : ''}" data-act="pl-pick" data-v="a">${esc(q.a)}</button><button class="${pick === 'b' ? 'sel' : ''}" data-act="pl-pick" data-v="b">${esc(q.b)}</button></div><button class="btn pri big" data-act="pl-send" data-v="deb" ${PL.pick && PL.pick !== mine ? '' : 'disabled'}>${PL.pick && PL.pick !== mine ? esc(PL.pick === 'a' ? q.a : q.b) + ' 보내기' : mine !== undefined ? '보냈어요' : '한쪽을 고르세요'}</button>${sent}<p class="hint">${q.round === 1 ? 'TV에는 숫자만 나와요. 토론 뒤에 최종 투표가 한 번 더 있어요.' : q.d === 'd4' ? '이름이 공개돼요. 이번 토론에는 표식이 없어요.' : '이름이 공개돼요. 소수 편이면 붉은 표식을 받아요. 고르지 않아도 표식을 받아요.'}</p></div>`;
     }
     const mk = (room.marks || {})[PL.role] || 0;
     if (q.kind === 'n1' || q.kind === 'n2') {
-      if (!mk) return `<div class="card night"><div class="qk">${esc(q.title)}</div><p class="nightq">${esc(q.quiet)}</p><button class="btn big" data-act="pl-quiet" ${mine !== undefined ? 'disabled' : ''}>${mine !== undefined ? '눈을 감았어요' : '알겠다, 눈을 감는다'}</button></div>`;
+      if (!mk && !q.tempt) return `<div class="card night"><div class="qk">${esc(q.title)}</div><p class="nightq">${esc(q.quiet)}</p><button class="btn big" data-act="pl-quiet" ${mine !== undefined ? 'disabled' : ''}>${mine !== undefined ? '눈을 감았어요' : '알겠다, 눈을 감는다'}</button></div>`;
       if (q.kind === 'n1') {
-        const lim = Math.min(q.lim || 1, mk), g = PL.draft.g || (mine && mine.g) || {}, used = Object.values(g).reduce((a, b) => a + b, 0);
-        return `<div class="card night"><div class="qk">${esc(q.title)} · 표식 ${mk}개</div><p class="nightq">${esc(q.offer)}</p><p class="hint">오늘 밤 넘길 수 있는 표식: 최대 <b>${lim}개</b></p><div class="give">${others.map(r => `<div class="gv">${EB.suit(r)}<b>${esc(r.name)}</b><div class="stp"><button data-act="pl-give" data-v="${r.id}:-1" ${!(g[r.id] > 0) ? 'disabled' : ''} aria-label="빼기">−</button><span>${g[r.id] || 0}</span><button data-act="pl-give" data-v="${r.id}:1" ${used >= lim ? 'disabled' : ''} aria-label="더하기">+</button></div></div>`).join('')}</div><button class="btn red big" data-act="pl-send" data-v="n1">${used ? `표식 ${used}개 넘기기` : '넘기지 않는다'}</button>${sent && mine && mine.g ? `<p class="sent">${ico('check')} ${Object.entries(mine.g).filter(([, n]) => n).map(([r, n]) => `${esc(roleOf(room, r).name)}에게 ${n}개`).join(', ') || '넘기지 않음'} · 마감 전까지 바꿀 수 있어요</p>` : ''}</div>`;
+        // 앞의 mk개까지는 내 표식, 그다음부터는 새 표식
+        const ex = q.extra | 0, lim = mk + ex, g = PL.draft.g || (mine && mine.g) || {}, used = Object.values(g).reduce((a, b) => a + b, 0), fresh = Math.max(0, used - mk);
+        const act = !used ? (q.tempt ? '아무에게도 씌우지 않는다' : '넘기지 않는다') : q.tempt ? '표식을 씌운다' : fresh ? '넘기고, 하나 더 씌운다' : `표식 ${used}개 넘기기`;
+        const say = o => Object.entries(o).filter(([, n]) => n).map(([r, n]) => `${esc(roleOf(room, r).name)}에게 ${n}개`).join(', ');
+        return `<div class="card night"><div class="qk">${esc(q.title)}${mk ? ` · 표식 ${mk}개` : ''}</div><p class="nightq">${esc(q.offer)}</p>${q.plus ? `<p class="nightq plus">${esc(q.plus)}</p>` : ''}<p class="hint">${q.tempt ? '고를 수 있는 사람은 <b>한 명</b>' : ex ? `첫 <b>${mk}개</b>는 네 표식, 그다음 <b>1개</b>는 새 표식이에요` : `오늘 밤 넘길 수 있는 표식: <b>${lim}개</b>`}</p><div class="give">${others.map(r => `<div class="gv">${EB.suit(r)}<b>${esc(r.name)}</b><div class="stp"><button data-act="pl-give" data-v="${r.id}:-1" ${!(g[r.id] > 0) ? 'disabled' : ''} aria-label="빼기">−</button><span>${g[r.id] || 0}</span><button data-act="pl-give" data-v="${r.id}:1" ${used >= lim ? 'disabled' : ''} aria-label="더하기">+</button></div></div>`).join('')}</div><button class="btn red big" data-act="pl-send" data-v="n1">${act}</button>${sent && mine && mine.g ? `<p class="sent">${ico('check')} ${say(mine.g) || (q.tempt ? '씌우지 않음' : '넘기지 않음')} · 마감 전까지 바꿀 수 있어요</p>` : ''}</div>`;
       }
       const t = PL.pick || (mine && mine.acc ? mine.t : null);
       return `<div class="card night"><div class="qk">${esc(q.title)} · 표식 ${mk}개</div><p class="nightq">${esc(q.offer)}</p><div class="vote-g">${others.map(r => `<button class="vote-c ${t === r.id ? 'sel' : ''}" data-act="pl-pick" data-v="${r.id}">${EB.suit(r)}<b>${esc(r.name)}</b></button>`).join('')}</div><button class="btn red big" data-act="pl-send" data-v="n2acc" ${t ? '' : 'disabled'} style="margin-top:12px">${t ? esc(roleOf(room, t).name) + '의 신청서를 내놓는다' : '누구의 신청서인지 고르세요'}</button><button class="btn big" data-act="pl-send" data-v="n2no" style="margin-top:8px">거절한다</button>${mine !== undefined ? `<p class="sent">${ico('check')} ${mine.acc ? esc(roleOf(room, mine.t).name) + '의 신청서를 내놓기로 했어요' : '거절했어요'} · 마감 전까지 바꿀 수 있어요</p>` : ''}</div>`;
@@ -1332,6 +1417,10 @@ ${SC.started ? '' : `<div class="starter" id="starter"><div class="starter-box">
     if (q.kind === 'fin') {
       const pick = PL.pick || mine;
       return `<div class="card"><div class="qk">${q.again ? '재투표' : '최종 투표'} · ${q.anon ? '무기명' : '기명'}</div><h2>8번을 죽인 사람은 누구인가</h2><p class="hint" style="margin:0 0 12px">틀리면 지목된 사람이 대신 죽고 범인은 상금을 갖고 나간다. 범인이 없다고 생각하면 "범인 없음".</p><div class="vote-g">${others.map(r => `<button class="vote-c ${pick === r.id ? 'sel' : ''}" data-act="pl-pick" data-v="${r.id}">${EB.suit(r)}<b>${esc(r.name)}</b><small>${(room.marks || {})[r.id] ? '표식 ' + room.marks[r.id] : ''}</small></button>`).join('')}<button class="vote-c none ${pick === 'none' ? 'sel' : ''}" data-act="pl-pick" data-v="none"><span class="nonebox">범인<br>없음</span><b>범인 없음</b></button></div><button class="btn red big" style="margin-top:14px" data-act="pl-send" data-v="fin" ${PL.pick && PL.pick !== mine ? '' : 'disabled'}>${PL.pick && PL.pick !== mine ? (PL.pick === 'none' ? '범인 없음으로 투표' : esc(roleOf(room, PL.pick).name) + josa(roleOf(room, PL.pick).name, '을', '를') + ' 지목') : mine !== undefined ? '투표했어요' : '한 명을 고르세요'}</button>${mine !== undefined ? `<p class="sent">${ico('check')} ${mine === 'none' ? '범인 없음' : esc(roleOf(room, mine).name)} · 마감 전까지 바꿀 수 있어요</p>` : ''}</div>`;
+    }
+    if (q.kind === 'ret') {
+      const r = roleOf(room, PL.role), nm2 = me.name || r.name, done = mine !== undefined;
+      return `<div class="card night retc ${done ? 'off' : ''}"><div class="qk">${esc(q.title)}</div>${EB.suit(r)}<p class="nightq">${done ? `${esc(r.no)}번은 여기에 두고 간다.<br>이제 너는 <b>${esc(nm2)}</b>.` : `너는 사흘 동안 ${esc(r.no)}번이었다.<br>이제 돌려줘도 된다.`}</p><button class="btn pri big" data-act="pl-send" data-v="ret" ${done ? 'disabled' : ''}>${done ? '돌려줬어요' : '번호 돌려주기'}</button></div>`;
     }
     if (q.kind === 'last') {
       return `<div class="card"><div class="qk">마지막 질문</div><h2 class="qq">${esc(q.q)}</h2><form data-form="last" class="stack"><textarea name="t" rows="3" maxlength="60" placeholder="한 줄로 적어 주세요 (60자)">${esc(typeof mine === 'string' ? mine : '')}</textarea><button class="btn pri big">보내기</button></form>${mine !== undefined ? `<p class="sent">${ico('check')} 보냈어요. 크레딧에 이름과 함께 나와요.</p>` : ''}</div>`;
@@ -1397,7 +1486,8 @@ ${live ? `<form class="chat-ft" data-form="chat"><textarea name="t" rows="1" max
     if (PL.tab === 'book' && PL.book && PL.book.p2) LS.set('eb.p2seen.' + epKey(), true);
     if (PL.tab === 'act' && !PL.room.q) PL.tab = 'book';
     if (PL.tab === 'ev' && !(PL.room.board || []).length) PL.tab = 'book';
-    const body = PL.tab === 'book' ? plBook() : PL.tab === 'info' ? plInfo() : PL.tab === 'ev' ? plEvidence() : PL.tab === 'wh' ? plWhisper() : plAct();
+    const alone = PL.tab === 'book' && PL.room.scene && PL.room.scene.type === 'self' && PL.book && PL.book.ask;
+    const body = alone ? '' : PL.tab === 'book' ? plBook() : PL.tab === 'info' ? plInfo() : PL.tab === 'ev' ? plEvidence() : PL.tab === 'wh' ? plWhisper() : plAct();
     const night = PL.room.scene && PL.room.scene.type === 'night';
     const main = `<div class="ph${night ? ' nightm' : ''}">${plHeader()}<main class="ph-bd">${PL.tab === 'act' ? '' : plWatch()}${body}</main>${plTabs()}</div>`;
     if (main !== lastMain) {
@@ -1459,6 +1549,7 @@ ${live ? `<form class="chat-ft" data-form="chat"><textarea name="t" rows="1" max
       if (v === 'finDeal' && PL.book && PL.book.deal) return plAnswer(PL.book.deal.to);
       if (v === 'ofyes') return plAnswer({ acc: 1 });
       if (v === 'ofno') return plAnswer({ acc: 0 });
+      if (v === 'ret') return plAnswer(1);
     }
   };
   async function plBoot() {
