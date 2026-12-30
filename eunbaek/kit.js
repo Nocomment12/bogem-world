@@ -1,44 +1,88 @@
-/* 우린 앞으로 어떻게 살아가야 하는가 — 화면 조각: 마크다운, 아이콘, 트레이닝복 번호, 강당 좌석, 증거 카드, 소리 */
+/* 우린 앞으로 어떻게 살아가야 하는가: 공통 조각 (저장소, 암호 풀기, 영상, 아이콘, 소리) */
 (function () {
   const EB = (window.EB = window.EB || {});
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  EB.esc = esc;
+  EB.esc = esc; EB.$ = s => document.querySelector(s);
+  EB.LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+  const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  EB.rid = n => { const a = new Uint32Array(n); crypto.getRandomValues(a); return Array.from(a, x => ALPH[x % ALPH.length]).join(''); };
+  EB.now = () => Date.now();
+  EB.clone = o => JSON.parse(JSON.stringify(o));
+  EB.hash = () => decodeURIComponent(location.hash.slice(1)).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  EB.pageUrl = () => location.href.split('#')[0].split('?')[0];
+  EB.vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+  EB.josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28) ? a : b; };
+  // {n}을, {n}이, {n}은, {n}야 처럼 이름 뒤 조사를 받침에 맞춰 넣기
+  EB.fill = (t, o) => String(t || '').replace(/\{(\w+)\}(이었|을|이|은|과|야|의)?/g, (_, k, j) => {
+    const w = o[k]; if (w == null) return ''; if (!j) return w;
+    const h = EB.josa(w, 1, 0) === 1;
+    return w + ({ '이었': h ? '이었' : '였', '을': h ? '을' : '를', '이': h ? '이' : '가', '은': h ? '은' : '는', '과': h ? '과' : '와', '야': h ? '아' : '야', '의': '의' }[j]);
+  });
+  EB.list = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + EB.josa(a[a.length - 2], '과 ', '와 ') + a[a.length - 1];
+  EB.fmt = ms => { const s = Math.ceil(ms / 1000), m = Math.floor(s / 60); return String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  EB.tLeft = t => !t ? null : t.run ? Math.max(0, t.end - Date.now()) : Math.max(0, t.left || 0);
+  EB.errText = e => { const c = String((e && e.code) || '').replace('firestore/', ''); return c === 'permission-denied' ? '서버가 막고 있어요. 초대받은 기기인지 확인해 주세요.' : c === 'unavailable' ? '서버에 연결할 수 없어요. 인터넷을 확인해 주세요.' : c === 'aborted' ? '동시에 눌러서 반영이 안 됐어요. 다시 눌러 주세요.' : c === 'resource-exhausted' ? '오늘 서버 사용량을 다 썼어요.' : '잠시 연결이 끊겼어요. 다시 해 주세요.'; };
+  EB.waitBogem = () => new Promise(r => { if (window.bogem) return r(window.bogem); const t = setTimeout(() => { if (!window.bogemGate) r({ db: null, error: 'timeout' }); }, 15000); window.addEventListener('bogem-gate', () => clearTimeout(t), { once: true }); window.addEventListener('bogem-ready', () => { clearTimeout(t); r(window.bogem); }, { once: true }); });
 
-  /* ---------- 작은 마크다운 (굵게 · 표 · 목록 · 문단) ---------- */
-  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-  EB.inline = inline;
-  EB.md = function (src) {
-    const L = String(src || '').split('\n');
-    let out = '', i = 0;
-    while (i < L.length) {
-      const l = L[i];
-      if (!l.trim()) { i++; continue; }
-      if (/^\|/.test(l)) {
-        const rows = [];
-        while (i < L.length && /^\|/.test(L[i])) rows.push(L[i++]);
-        const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
-        const head = cells(rows[0]), body = rows.slice(2).map(cells);
-        out += `<div class="mdt"><table><thead><tr>${head.map(h => `<th>${inline(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-        continue;
-      }
-      if (/^- /.test(l)) {
-        const it = [];
-        while (i < L.length && /^- /.test(L[i])) it.push(L[i++].slice(2));
-        out += `<ul>${it.map(x => `<li>${inline(x)}</li>`).join('')}</ul>`;
-        continue;
-      }
-      if (/^\d+\. /.test(l)) {
-        const it = [];
-        while (i < L.length && /^\d+\. /.test(L[i])) it.push(L[i++].replace(/^\d+\. /, ''));
-        out += `<ol>${it.map(x => `<li>${inline(x)}</li>`).join('')}</ol>`;
-        continue;
-      }
-      const p = [l]; i++;
-      while (i < L.length && L[i].trim() && !/^(\||- |\d+\. )/.test(L[i])) p.push(L[i++]);
-      out += `<p>${inline(p.join(' '))}</p>`;
-    }
-    return out;
+  /* ---------- 저장소: 공개 방은 eb/, 비밀 공간은 mm-secret · mm-whisper 규칙을 그대로 써요 ---------- */
+  EB.db = null;
+  EB.R = c => EB.db.doc('eb/' + c);
+  EB.P = (c, p) => EB.db.doc('eb/' + c + '/players/' + p);
+  EB.PC = c => EB.db.collection('eb/' + c + '/players');
+  EB.SEC = c => EB.db.doc('mm-secret/' + c);
+  EB.ROLE = (c, r) => EB.db.doc('mm-secret/' + c + '/roles/' + r);
+  EB.VOTE = (c, r) => EB.db.doc('mm-secret/' + c + '/votes/' + r);
+  EB.VOTES = c => EB.db.collection('mm-secret/' + c + '/votes');
+  EB.WT = (c, t) => EB.db.doc('mm-whisper/' + c + '/t/' + t);
+  let wq = Promise.resolve();
+  EB.tx = function (ref, fn) {
+    const p = wq.then(async () => {
+      let err = null;
+      await ref.tx(cur => { err = null; if (!cur) { err = '방을 찾을 수 없어요'; return null; } const g = EB.clone(cur), out = fn(g); if (out !== true) { err = typeof out === 'string' ? out : null; return null; } g.mv = (g.mv || 0) + 1; return JSON.parse(JSON.stringify(g)); });
+      if (err) throw { msg: err };
+    });
+    wq = p.catch(() => {}); return p;
   };
+
+  // 손가락이 화면에 닿아 있는 동안에는 다시 그리지 않아요
+  const PTR = EB.PTR = { down: false, later: null, t: 0 };
+  const up = () => { if (!PTR.down) return; PTR.down = false; const f = PTR.later; PTR.later = null; if (f) setTimeout(f, 30); };
+  document.addEventListener('pointerdown', () => { PTR.down = true; PTR.t = Date.now(); }, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
+  setInterval(() => { if (PTR.down && Date.now() - PTR.t > 4000) up(); }, 1000);
+
+  /* ---------- 암호 풀기 ---------- */
+  const b64 = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+  EB.unlock = async function (pass) {
+    const res = await fetch('scenario.enc.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error('fetch');
+    const e = await res.json();
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(e.salt), iterations: e.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(e.iv) }, key, b64(e.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  };
+  // 영상·사진: 잠긴 파일을 미리 받아 두고, 열쇠가 오면 풀어요 (앞 12바이트가 iv)
+  const raw = {}, urls = {};
+  EB.prefetch = f => raw[f] || (raw[f] = fetch('media/' + f).then(r => { if (!r.ok) throw new Error('media ' + r.status); return r.arrayBuffer(); }).catch(e => { delete raw[f]; throw e; }));
+  EB.media = m => {
+    if (!m || !m.f) return Promise.reject(new Error('no media'));
+    return urls[m.f] || (urls[m.f] = (async () => {
+      const buf = await EB.prefetch(m.f), key = await crypto.subtle.importKey('raw', b64(m.k), 'AES-GCM', false, ['decrypt']);
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+      delete raw[m.f];
+      return URL.createObjectURL(new Blob([pt], { type: m.t || 'video/mp4' }));
+    })().catch(e => { delete urls[m.f]; throw e; }));
+  };
+  // 화면에 새로 그려진 <video data-m>, <img data-m>에 실제 주소를 넣기
+  EB.hydrate = function (root) {
+    (root || document).querySelectorAll('[data-m]').forEach(el => {
+      if (el._m === el.dataset.m) return; el._m = el.dataset.m;
+      let m; try { m = JSON.parse(el.dataset.m); } catch (e) { return; }
+      EB.media(m).then(u => { if (el.isConnected || el._keep) { el.src = u; el.classList.add('ready'); if (el.tagName === 'VIDEO' && el.dataset.play !== '0') el.play().catch(() => {}); } }).catch(() => { el.classList.add('fail'); });
+    });
+  };
+  EB.mAttr = m => m ? `data-m="${esc(JSON.stringify(m))}"` : '';
+  EB.face = (id, mood) => `art/${id}${mood ? '_' + mood : ''}.webp`;
 
   /* ---------- 아이콘 ---------- */
   const ICON = {
@@ -73,64 +117,7 @@
   };
   EB.ico = (k, cls) => `<svg class="ico ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ''}</svg>`;
 
-  /* ---------- 회색 트레이닝복 뒷모습 + 등번호 ---------- */
-  let seq = 0;
-  EB.suit = function (r, opt) {
-    opt = opt || {};
-    const id = 'su' + (++seq), c = r.color || '#999', dark = r.npc;
-    return `<svg class="suit${opt.cls ? ' ' + opt.cls : ''}" viewBox="0 0 120 132" role="img" aria-label="${esc(r.no)}번 ${esc(r.name)}">
-<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark ? '#4a4d55' : '#73767f'}"/><stop offset="1" stop-color="${dark ? '#2c2e33' : '#4b4e56'}"/></linearGradient></defs>
-<path d="M33 18c8-6 16-8 27-8s19 2 27 8l23 15-9 36-11-3-2 60H32l-2-60-11 3-9-36z" fill="url(#${id})" stroke="rgba(255,255,255,.14)" stroke-width="1.2"/>
-<path d="M46 12c4 6 9 8 14 8s10-2 14-8" fill="none" stroke="${c}" stroke-width="3.2" stroke-linecap="round"/>
-<path d="M30 66l-1-8M90 66l1-8" stroke="rgba(0,0,0,.25)" stroke-width="2"/>
-<text x="60" y="${r.no === 1 ? 98 : 99}" text-anchor="middle" font-family="'Black Han Sans','Noto Sans KR',sans-serif" font-size="58" fill="#f2f1ec">${esc(r.no)}</text>
-</svg>`;
-  };
-
-  /* ---------- 강당: 의자 여덟 개 ---------- */
-  // seats: [{r, marks, cls}] — 8번부터 시계 방향이 아니라 1번이 맨 위, 시계 방향
-  EB.hall = function (seats, opt) {
-    opt = opt || {};
-    return `<div class="hall${opt.cls ? ' ' + opt.cls : ''}"><div class="hall-c"></div>${seats.map((s, i) => {
-      const a = (i / seats.length) * Math.PI * 2 - Math.PI / 2, x = 50 + Math.cos(a) * 38, y = 50 + Math.sin(a) * 38;
-      const dots = s.marks > 0 ? `<span class="mk" aria-label="표식 ${s.marks}개">${'<i></i>'.repeat(Math.min(s.marks, 6))}${s.marks > 6 ? `<em>${s.marks}</em>` : ''}</span>` : '';
-      return `<div class="seat ${s.cls || ''}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--c:${esc(s.r.color)}"><span class="no">${esc(s.r.no)}</span><b>${esc(s.r.npc ? '8번' : s.r.name)}</b>${dots}</div>`;
-    }).join('')}</div>`;
-  };
-
-  /* ---------- 증거 카드 ---------- */
-  const R = {};
-  R.report = b => `<div class="ev-report"><div class="ev-report-h">${esc(b.head)}</div><dl>${b.rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>${b.stamp ? `<span class="stamp">${esc(b.stamp)}</span>` : ''}</div>`;
-  const slip = (t, l, blue, i) => `<div class="slip${blue ? ' blue' : ''}" style="--r:${[-1.6, 1.1, -.7, 1.8, -1.2, .6, -1.9, 1.4][i % 8]}deg">${t ? `<time>${esc(t)}</time>` : '<time class="blank" aria-label="비어 있는 시각"></time>'}<span>, 동쪽 계단참.</span><q>${esc(l)}</q><i>— 8</i></div>`;
-  R.drafts = b => `<div class="ev-drafts"><p class="ev-cap">책상 위, 쪽지 초안 ${b.rows.length}장. 받는 사람도, 시각도 비어 있다. 그 옆에 검은 펜과 파란 펜이 굴러다닌다.</p><div class="slips">${b.rows.map((r, i) => slip(r[0], r[1], false, i)).join('')}</div><div class="sealed"><span>${'<i></i>'.repeat(b.sealed || 7)}</span><p>봉인된 참가 신청서 ${b.sealed || 7}통. 모두 뜯지 않은 채.</p></div></div>`;
-  R.blue = b => `<div class="ev-drafts"><p class="ev-cap">책상 서랍 안쪽에서 한 장이 더 나왔다.</p><div class="slips one">${slip(b.time, b.line, true, 3)}</div></div>`;
-  R.landing = b => `<div class="ev-felt"><svg class="ev-art" viewBox="0 0 320 180" aria-hidden="true">
-<path d="M0 150h320" stroke="#3b4252" stroke-width="3"/><path d="M20 150V112h280v38" fill="rgba(255,255,255,.04)" stroke="#59627a" stroke-width="2"/>
-<path d="M40 112V70M100 112V70M160 112V70M220 112V70M280 112V70" stroke="#8b94a8" stroke-width="4"/><path d="M28 70h264" stroke="#c4cad6" stroke-width="7" stroke-linecap="round"/>
-<g transform="translate(138 52)"><circle cx="10" cy="10" r="9" fill="rgba(180,210,255,.12)" stroke="#e8edf5" stroke-width="2.4"/><circle cx="34" cy="10" r="9" fill="rgba(180,210,255,.12)" stroke="#e8edf5" stroke-width="2.4"/><path d="M19 9c3-2 6-2 6 0M1 8l-9-3M43 8l9-3" stroke="#e8edf5" stroke-width="2.4" fill="none"/></g>
-${b.torn ? `<g transform="translate(214 63) rotate(14)"><path d="M0 0h20l-3 6 4 5-5 4 3 6H0z" fill="#f3ecd9" stroke="#c9bfa5"/><path d="M3 7h10M3 12h7" stroke="#8a8170" stroke-width="1.4"/></g><circle cx="220" cy="70" r="3.4" fill="#2b2f38" stroke="#aab2c2" stroke-width="1.4"/>` : ''}
-<path d="M300 150v28" stroke="#3b4252" stroke-width="2" stroke-dasharray="4 4"/>
-</svg><ul class="ev-notes"><li>난간 위에 8번의 안경이 반듯하게 놓여 있다.</li>${b.torn ? '<li>난간 볼트에 <b>찢긴 종이 귀퉁이</b>가 하나 걸려 있다.</li>' : '<li>종이 조각 같은 건 보이지 않는다.</li>'}<li>난간 높이는 허리보다 낮다.</li></ul></div>`;
-  R.notebook = b => `<div class="ev-nb"><div class="nb-pages">${b.times.map(t => (b.torn || []).includes(t) ? `<div class="nb-p torn"><time>${esc(t)}</time><span>이 페이지는 찢겨 나갔다</span></div>` : `<div class="nb-p"><time>${esc(t)}</time><span class="hid">${'<i></i>'.repeat(3)}</span></div>`).join('')}${b.memo ? `<div class="nb-p memo"><time>마지막 장</time><span class="pen">${esc(b.memo)}</span></div>` : ''}</div><p class="ev-cap">페이지마다 시각만 제목으로 적혀 있다. 본문은 주최자가 가려 두었다. ${(b.torn || []).length > 1 ? '<b>이어진 두 장이 한 번에 뜯겼다.</b>' : (b.torn || []).length ? '' : '찢긴 페이지는 없다.'}</p></div>`;
-  const SHAPES = {
-    line: '<path d="M112 90l14 46" stroke="#f2f1ec" stroke-width="13" stroke-linecap="butt" opacity=".9"/>',
-    round: '<path d="M96 96c0 26 44 26 44 0" fill="none" stroke="#f2f1ec" stroke-width="12"/>'
-  };
-  R.cctv = b => `<div class="ev-cam"><svg viewBox="0 0 240 150" aria-hidden="true"><rect width="240" height="150" fill="#0b0f0c"/><path d="M0 120L240 104V150H0z" fill="#121914"/><path d="M60 0v104M180 0v108" stroke="#1d2a21" stroke-width="2"/><rect x="196" y="40" width="34" height="66" fill="#0f1712" stroke="#2c3d31"/>
-${b.walk ? `<g transform="translate(140 22)"><circle cx="20" cy="12" r="9" fill="#5c6b61"/><path d="M6 30c4-8 24-8 28 0l2 40H4z" fill="#5c6b61"/><path d="M9 70l-2 26M31 70l2 26" stroke="#5c6b61" stroke-width="7"/></g><path d="M200 106l12-14 12-14" stroke="#2c3d31" stroke-width="2"/>`
-    : `<g><path d="M86 24c14-12 50-12 64 0l8 40v46H78V64z" fill="#55625a"/><path d="M92 26c10-8 42-8 52 0l-4 24H96z" fill="#3d4842"/><rect x="78" y="78" width="80" height="58" fill="#4a5650"/><rect x="78" y="56" width="80" height="34" fill="#3a4440"/><g clip-path="url(#cl${b.shape || 'w'})">${SHAPES[b.shape] || ''}</g><clipPath id="cl${b.shape || 'w'}"><rect x="78" y="90" width="80" height="50"/></clipPath><path d="M78 90h80" stroke="#28302c" stroke-width="2"/></g>`}
-<text x="10" y="18" font-family="'Nanum Gothic Coding',monospace" font-size="11" fill="#9ef0b4">2F EAST · ${esc(b.stamp)}</text><text x="196" y="18" font-family="monospace" font-size="11" fill="#ff6b5e">● REC</text></svg>
-<p class="ev-cap">${b.walk ? '후드를 깊게 쓴 사람 하나가 계단에서 3층 쪽으로 올라간다. 등번호는 보이지 않는다.' : `8번이 떨어지기 직전에 찍힌 마지막 뒷모습. 계단 쪽으로 가고 있다. 후드에 가려 등번호는 아랫부분만 보인다. <b>${esc(b.txt)}.</b> 시각 표시는 깨져 있다.</p><p class="ev-key"><span class="${b.shape === 'line' ? 'on' : ''}">곧은 획 1 · 2 · 4 · 7</span><span class="${b.shape === 'round' ? 'on' : ''}">둥근 곡선 3 · 5 · 6</span>`}</p></div>`;
-  // Firestore는 배열 안의 배열을 못 담아서 본문은 JSON 문자열(bj)로 보내요
-  EB.bodyOf = c => { if (c.body) return c.body; if (c._b) return c._b; try { c._b = c.bj ? JSON.parse(c.bj) : {}; } catch (e) { c._b = {}; } return c._b; };
-  EB.clueCard = (c, opt) => {
-    opt = opt || {};
-    return `<article class="ev ev-k-${esc(c.kind)}${opt.cls ? ' ' + opt.cls : ''}"><header class="ev-h"><span class="ev-no">${esc(c.id)}</span><h3>${esc(c.title)}</h3><span class="ev-from">${esc(c.from)}</span></header><div class="ev-b">${R[c.kind] ? R[c.kind](EB.bodyOf(c)) : ''}</div></article>`;
-  };
-  const KIND_ICON = { report: 'note', drafts: 'note', blue: 'note', landing: 'stairs', notebook: 'book', cctv: 'tv' };
-  EB.clueThumb = (c, opt) => `<button class="thumb${opt && opt.on ? ' on' : ''}" data-act="${opt && opt.act ? opt.act : 'clue'}" data-v="${esc(c.id)}" aria-label="증거 ${esc(c.id)} ${esc(c.title)}"><span class="thumb-n">${esc(c.id)}</span>${EB.ico(KIND_ICON[c.kind] || 'search')}<span class="thumb-t">${esc(c.title)}</span></button>`;
-
-  /* ---------- 소리 (진행 화면 전용, 코드로 합성) ---------- */
+  /* ---------- 소리 (TV에서만, 코드로 합성) ---------- */
   EB.Sound = (function () {
     let ctx = null, master = null, amb = null, muted = false;
     try { muted = localStorage.getItem('eb.mute') === '1'; } catch (e) {}
