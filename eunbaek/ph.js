@@ -91,6 +91,9 @@
     if (!opened()) return `<div class="seal">${av(b.id, 'xl')}<h2>당신은 ${esc(b.name)}${EB.josa(b.name, '이에요', '예요')}</h2><p>${esc(b.L.seal)}</p><button class="btn pri big" data-act="ph-open">책자 열기</button></div>`;
     let h = ''; (b.log || []).forEach((x, i) => { h += `<section class="card log ${i ? '' : 'new'}"><p class="k">${esc(x.t)}</p>${x.l.map(l => `<p>${esc(l)}</p>`).join('')}</section>`; });
     if (b.film) h += `<div class="film"><video ${EB.mAttr(b.film)} muted loop playsinline preload="metadata"></video><button class="snd big" data-act="ph-big" aria-label="크게 보기">${ico('full')}</button><button class="snd" data-act="ph-snd" aria-label="소리 켜기, 끄기">${ico('mute')}</button></div>`;
+    h = `<section class="creed"><small>${esc(b.L.hc)}</small><p>${esc(b.creed)}</p></section>` + h;
+    h += `<section class="sec all"><h2>${esc(b.all.h)}</h2>${b.all.l.map(l => `<p>${esc(l)}</p>`).join('')}</section><section class="sec"><h2>${esc(b.L.hw)}</h2>${b.why.map(l => `<p>${esc(l)}</p>`).join('')}</section>`;
+    if (b.memo) h += `<figure class="memo">${b.memo.map(l => `<p>${esc(l)}</p>`).join('')}<figcaption>${esc(b.L.memo)}</figcaption></figure>`;
     h += `<section class="sec"><h2>${esc(b.L.h[0])}</h2>${b.night.map(l => `<p>${esc(l)}</p>`).join('')}</section>`;
     if (b.photo) h += `<figure class="shot"><img ${EB.mAttr(b.photo.m)} alt=""><figcaption>${esc(EB.fill(b.L.photo, { n: b.photo.n }))}</figcaption></figure>`;
     if (b.voice) h += `<div class="voice"><small>${esc(b.L.voice)}</small><p>${ico('sound')} ${esc(b.voice)}</p></div>`;
@@ -105,10 +108,11 @@
     if (q.k === 'who') { const L = [...EB.SEATS.filter(x => q.self || x !== PL.role), ...(q.c || [])]; return `<div class="q">${(q.lines || []).map(l => `<p class="ln">${esc(l)}</p>`).join('')}<h2>${esc(q.t)}</h2>${grid(L, a)}${q.none ? `<button class="btn big ${a === 'none' ? 'on' : ''}" data-act="ph-send" data-v='"none"'>${esc(q.none)}</button>` : ''}${sent}</div>`; }
     if (q.k === 'say') return vSay(q.t, a);
     let h = `<div class="q">${q.film ? `<div class="film"><video ${EB.mAttr(q.film)} muted playsinline preload="auto"></video></div>` : ''}${(q.lines || []).map(l => `<p class="ln">${esc(l)}</p>`).join('')}`;
+    if (q.msg) h += `<div class="sms"><small>원준</small><p>${esc(q.msg)}</p></div>`;
     if (q.ok) return h + `<button class="btn pri big" data-act="ph-send" data-v='"ok"' ${a !== undefined ? 'disabled' : ''}>${a !== undefined ? '기다리는 중…' : esc(q.ok)}</button></div>`;
     if (q.who) { const cur = a && a.w ? a.w : a; return h + `<h3>${esc(q.text)}</h3>${grid(q.who, cur, q.cover ? 'w' : '')}${a !== undefined ? '<p class="ok">골랐어요.</p>' : ''}</div>`; }
     if (q.text) h += `<h3>${esc(q.text)}</h3>`; const v = a && a.a ? a.a : a;
-    h += `<div class="opts">${q.opts.map(([k, t]) => `<button class="${v === k || (k === 'burn' && PL.burn) ? 'on' : ''}" data-act="${k === 'burn' ? 'ph-burn' : 'ph-send'}" data-v='${JSON.stringify(q.env ? { a: k } : k)}'>${esc(t)}</button>`).join('')}</div>`;
+    h += `<div class="opts">${q.opts.map(([k, t, u]) => `<button class="${v === k || (k === 'burn' && PL.burn) ? 'on' : ''}" data-act="${k === 'burn' ? 'ph-burn' : 'ph-send'}" data-v='${JSON.stringify(q.env ? { a: k } : k)}'>${esc(t)}${u ? `<small>${esc(u)}</small>` : ''}</button>`).join('')}</div>`;
     if (q.env && (PL.burn || v === 'burn')) h += `<p class="k">${esc(PL.book.L.burn)}</p><div class="envp">${q.env.map(e => `<button class="${a && a.w === e.r ? 'on' : ''}" data-act="ph-send" data-v='${JSON.stringify({ a: 'burn', w: e.r })}'><em>${e.n}</em>${esc(who(e.r).name)}</button>`).join('')}</div>`;
     return h + sent + '</div>';
   }

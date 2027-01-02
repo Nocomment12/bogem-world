@@ -64,6 +64,7 @@
     D.pk = Object.fromEntries(SEATS.map(p => { const a = (A.n1a || {})[p]; return [p, { a: ['stop', 'steal', 'stay'].includes(a) ? a : 'stay', t: st.at[p] || 9e15 }]; }));
     D.ag = {}; RU.again(D.pk).forEach(p => { const a = (A.n1b || {})[p]; D.ag[p] = ['119', 'take', 'leave'].includes(a) ? a : 'leave'; });
     D.n1 = RU.night1(D.pk, D.ag, mp.room); D.state = D.n1.state;
+    D.rep = {}; SEATS.filter(p => D.pk[p].a === 'stay').forEach(p => { D.rep[p] = (A.n1b || {})[p] === 'yes' ? 'yes' : 'no'; }); D.yes = SEATS.filter(p => D.rep[p] === 'yes');
     D.left1 = Object.values(mp.ph).filter(p => !D.n1.gone.includes(p));
     const lv = {}; [...SEATS, ...(D.state === 'fine' ? ['wj'] : [])].forEach(p => { const v = (A.lock || {})[p]; if (v && (v !== 'wj' || D.state === 'fine')) lv[p] = v; });
     D.locked = RU.lock(lv); D.call = D.locked ? (A.n2a || {})[D.locked] || null : null;
@@ -85,7 +86,7 @@
     switch (id) {
       case 'din1': case 'din2': case 'din3': return Math.random() < .85 ? 'y' : 'n';
       case 'n1a': return rnd(['stop', 'steal', 'stay', 'stay', 'steal']);
-      case 'n1b': return RU.again(d.pk).includes(r) ? rnd(['119', 'take', 'leave']) : { w: rnd(other) };
+      case 'n1b': return RU.again(d.pk).includes(r) ? rnd(['119', 'take', 'leave']) : d.pk[r].a === 'stay' ? rnd(['yes', 'no']) : { w: rnd(other) };
       case 'lock': return rnd([...other, 'none']);
       case 'n2a': return d.locked === r ? rnd(other) : { w: rnd(other) };
       case 'n2b': { const o = ['stay']; if (d.left1.length) o.push('burn'); if (d.locked) o.push('open'); const a = rnd(o); return d.locked === r ? 'ok' : a === 'burn' ? { a, w: d.left1.includes(r) ? r : rnd(d.left1) } : { a }; }
@@ -117,7 +118,7 @@
     if (id === 'n1a') return { id, film: M('p_stay'), lines: [N.head], opts: N.opt };
     if (id === 'n1b') {
       const ag = RU.again(d.pk);
-      if (d.pk[r].a === 'stay') return cov('p_stay', N.stay, N.cover);
+      if (d.pk[r].a === 'stay') { const o = { n: nm(S.map.pair[r]) }; return { id, film: M('p_stay'), lines: [N.rep.l], msg: fill(N.rep.m, o), opts: N.rep.opt.map(x => x.map((y, k) => k ? fill(y, o) : y)) }; }
       if (!ag.includes(r)) return cov('p_steal', N.steal, N.cover);
       return { id, film: M(ag[0] === r ? 'p_push' : 'p_found'), lines: [...(ag[0] === r ? N.push : N.found), ...N.two], opts: N.opt2 };
     }
@@ -125,7 +126,7 @@
     if (id === 'n2a') return d.locked === r ? { id, film: M('p_shed'), lines: T.in, text: T.call, who, call: 1 } : cov('p_stay', T.wait, T.waitq);
     if (id === 'n2b') {
       if (d.locked === r) return { id, film: M('p_shed'), lines: d.call ? T.locked.map(l => fill(l, { n: nm(d.call) })) : T.locked.slice(1), ok: X().hold };
-      const o = []; if (d.left1.length) o.push(['burn', T.burn]); if (d.locked) o.push(['open', T.open]); o.push(['stay', T.stay]);
+      const o = []; if (d.left1.length) o.push(['burn', T.burn, T.subs.burn]); if (d.locked) o.push(['open', T.open, T.subs.open]); o.push(['stay', T.stay, d.locked ? T.subs.stay : '']);
       return { id, film: M(d.locked && d.call === r ? 'p_voice' : 'p_stay') || M('p_stay'), lines: [d.locked ? (d.call === r ? fill(T.heard, { me: nm(r) }) : T.heard0) : T.wait[0]], text: T.one, opts: o, env: d.left1.map(x => ({ n: d.phOf[x], r: x })).sort((a, b) => a.n - b.n) };
     }
     if (id === 'n2c') {
@@ -146,12 +147,13 @@
       else o.push(X().rsteal);
       o.push(n.saw[r] ? fill(N.saw, { n: nm(n.saw[r]) }) : N.saw0);
     }
+    if (d.rep[r]) o.push(fill(d.rep[r] === 'yes' ? X().ryes : X().rno, { n: nm(GM.scen.map.pair[r]) }));
     if (n.away[r]) o.push(fill(N.away, { n: nm(n.away[r]) }));
     return o.length ? o : [N.none];
   }
   function logOf(r, i, d) {
     const S = GM.scen, o = [];
-    if (GM.st.called.includes(r) && i >= IX.calls) o.push({ t: X().t1, l: S.after[r] || S.after.etc });
+    if (GM.st.called.includes(r) && i >= IX.calls) o.push({ t: X().t1, l: (S.after[r] || S.after.etc).map(l => fill(l, { n: nm(S.map.pair[r]) })) });
     if (i >= IX.n1c) o.push({ t: X().t2, l: [...(d.pk[r].a === 'steal' && d.n1.gone.includes(r) && !(r in d.ag) ? S.n1.steal : []), ...(d.n1.first === r ? [X().ipush] : []), ...n1Lines(r, d)] });
     if (i >= IX.n2c) { const q = privQ('n2c', r, d); o.push({ t: X().t3, l: [...(d.locked && d.call === r ? [fill(S.n2.heard, { me: nm(r) })] : []), ...q.lines] }); }
     if (i >= IX.end) { const p = d.per[r], m = S.mine; o.push({ t: X().t4, l: [p.told ? m.told : p.exposed ? m.exposed : m.hidden, ...(p.framed ? [m.framed] : []), ...(p.proxy ? [fill(m.proxy, { n: nm(p.proxy) })] : [])] }); }
@@ -184,13 +186,13 @@
       case 'n1': return { ...b, k: 'film', film: M('n1'), cues: S.n1.lines, t: X().t2 };
       case 'n1a': case 'n1b': case 'n1c': return { ...b, k: 'night', film: M('n1loop') || M('n1'), t: S.n1.head, c: id };
       case 'm2': return { ...b, k: 'film', film: M('m_' + d.state), cues: S.m2[d.state].map(l => fill(l, { n: d.n1.caller ? nm(d.n1.caller) : '' })), t: X().c2, ev: d.state };
-      case 'ev2': return { ...b, k: 'ev', L: S.tv.ev, env: envs(d), steps: d.n1.v.length, state: d.state };
-      case 'talk2': return { ...b, k: 'talk', L: S.tv.ev, env: envs(d), steps: d.n1.v.length, topics: S.talk2[d.state === 'fine' ? 'fine' : 'hurt'] };
+      case 'ev2': return { ...b, k: 'ev', L: S.tv.ev, env: envs(d), steps: d.n1.v.length, state: d.state, rep: repLine(d) };
+      case 'talk2': return { ...b, k: 'talk', L: S.tv.ev, env: envs(d), steps: d.n1.v.length, topics: (t => d.yes.length ? [t[0], S.talk2.rep, ...t.slice(1)] : t)(S.talk2[d.state === 'fine' ? 'fine' : 'hurt']) };
       case 'lock': return { ...b, k: 'lock', lines: S.lock.lines, t: S.lock.q };
       case 'lockres': return { ...b, k: 'film', film: d.locked ? M('n2') : null, who: d.locked, cues: [d.locked ? fill(S.lock.res, { n: nm(d.locked) }) : S.lock.res0], t: X().t3 };
       case 'n2a': case 'n2b': case 'n2c': return { ...b, k: 'night', film: M(d.locked ? 'n2loop' : 'n1loop') || M(d.locked ? 'n2' : 'n1'), t: d.locked ? X().n2t : X().n2t0, c: id };
       case 'm3': return { ...b, k: 'dawn', L: S.tv.dawn, env: envs(d, 1), gone: d.n2.burned, door: d.locked ? (d.n2.open.length ? 'open' : 'shut') : 'none', lines: S.m3.lines };
-      case 'dev': return { ...b, k: 'dev', L: S.tv.dev, lines: S.dev.lines, rows: Object.entries(S.photos).map(([n, p]) => [n, p[0] + ' ' + p[1], n === '2' ? S.dev.b : S.dev.a]) };
+      case 'dev': return { ...b, k: 'dev', L: S.tv.dev, lines: S.dev.lines, bank: S.dev.bank, rows: Object.entries(S.photos).map(([n, p]) => [n, p[0] + ' ' + p[1], n === '2' ? S.dev.b : S.dev.a]) };
       case 'blank': return { ...b, k: 'blank', L: S.tv.blank, note: S.note.lines, cards: S.blanks.map((x, k) => ({ t: x[0], l: x[1], img: k === 1 ? (d.left.includes('ys') ? M('ph3') : null) : k === 3 ? (d.left.includes('dh') ? M('ph8') : null) : null, note: k === 2 ? 1 : 0, off: (k === 1 && !d.left.includes('ys')) || (k === 3 && !d.left.includes('dh')) ? 1 : 0, no: k === 0 ? 1 : 0 })) };
       case 'name': return { ...b, k: 'name', t: S.name.q };
       case 'nameres': { const c = {}; Object.values(d.nameV).forEach(x => { c[x] = (c[x] || 0) + 1; }); return { ...b, k: 'nameres', t: S.name.q, rows: Object.entries(c).sort((x, y) => y[1] - x[1]) }; }
@@ -205,9 +207,10 @@
       case 'last': return { ...b, k: 'last', q: S.last.q, t: S.title };
     }
     if (/^ph\d$/.test(id)) { const n = +id[2], p = S.photos[n], has = d.left.includes(p[2]); return { ...b, k: 'photo', L: S.tv.photo, n: i, no: n, time: p[0], place: p[1], who: p[2], img: has ? M('ph' + n) : null }; }
-    if (/^said\d$/.test(id)) { const r = SEATS[+id[4]], a = GM.st.ans; return { ...b, k: 'said', who: r, rows: S.dinner.map((q, k) => [q, (a['din' + (k + 1)] || {})[r] || '', k < 2 ? S.did[r][k] : deed(r, d)]) }; }
+    if (/^said\d$/.test(id)) { const r = SEATS[+id[4]], a = GM.st.ans; return { ...b, k: 'said', who: r, creed: [S.creedL, S.book[r].creed], why: [S.causeL, S.cause[r]], rows: S.dinner.map((q, k) => [q, (a['din' + (k + 1)] || {})[r] || '', k < 2 ? S.did[r][k] : deed(r, d)]) }; }
     return b;
   }
+  const repLine = d => { const c = d.yes.length, T = GM.scen.tv.rep; return fill(d.state === 'fine' ? (c ? T.f : T.f0) : (c ? T.n : T.n0), { n: String(c) }); };
   function endText(d) {
     const S = GM.scen, E = S.end[d.end.type], n = { n: list(d.end.blamed.map(nm)) }, o = { t: E.t, l: [] };
     if (d.end.type === 'some') {
@@ -226,6 +229,7 @@
     if (n.caller === r) return T.c119;
     if (n.passed.includes(r)) return T[a];
     if (d.locked && d.call === r) return fill(d.n2.open.includes(r) ? T.copen : T.cno, L);
+    if (d.rep[r] === 'yes') return fill(T.ryes, { n: nm(GM.scen.map.pair[r]) });
     if (d.n2.open.includes(r)) return fill(T.open, L);
     if (n.late.includes(r)) return T.late;
     if (n.gone.includes(r)) return T.steal;
@@ -235,8 +239,7 @@
   function y1Rows(d) {
     const n = d.n1, o = [], Y = X().y, act = a => a === '119' ? Y.c119 : Y[a];
     n.v.forEach((p, k) => { const a = d.ag[p], hit = n.first === p || n.passed.includes(p) || n.caller === p; o.push({ t: hhmm(k), r: p, x: n.first === p ? [Y.push, act(a)] : n.late.includes(p) ? [Y.late] : hit ? [Y.saw, act(a)] : [Y.steal], hot: n.first === p || n.passed.includes(p) ? 1 : 0, good: n.caller === p && n.first !== p ? 1 : 0 }); });
-    const w = GM.st.ans.n1b || {};
-    SEATS.filter(p => !n.v.includes(p)).forEach(p => { const c = w[p] && w[p].w; o.push({ t: '', r: p, x: [Y.room + (c ? '. ' + fill(Y.think, { n: nm(c) }) : '')] }); });
+    SEATS.filter(p => !n.v.includes(p)).forEach(p => { const y = d.rep[p] === 'yes'; o.push({ t: '', r: p, x: [Y.room, fill(y ? Y.ryes : Y.rno, { n: nm(GM.scen.map.pair[p]) })], hot: y ? 1 : 0 }); });
     if (d.state === 'dead') o.push({ t: '05:00', r: 'wj', x: [Y.died], hot: 1 });
     return o;
   }
@@ -391,7 +394,7 @@
     if (!Object.keys(ca).length) { GM.msg = '역할을 한 명 이상 정해 주세요.'; return draw(); }
     GM.busy = true; GM.msg = ''; draw();
     try {
-      for (const r of Object.keys(ca)) { const b = S.book[r], x = S.roles.find(y => y.id === r); await ROLE(GM.code, r).set({ id: r, name: x.name, color: x.color, ...b, L: S.ph, qn: b.q, film: M('me_' + r), photo: b.photo ? { n: b.photo, m: M('ph' + b.photo) } : null, qt: S.letter.q[b.q - 1], q: null, log: [], at: now() }); }
+      for (const r of Object.keys(ca)) { const b = S.book[r], x = S.roles.find(y => y.id === r); await ROLE(GM.code, r).set({ id: r, name: x.name, color: x.color, ...b, all: S.all, L: S.ph, qn: b.q, film: M('me_' + r), photo: b.photo ? { n: b.photo, m: M('ph' + b.photo) } : null, qt: S.letter.q[b.q - 1], q: null, log: [], at: now() }); }
       await SEC(GM.code).set({ cast: ca, names, at: now() }); GM.sig = {}; GM.draft = null; GM.busy = false; toast('역할을 보냈어요. 각자 휴대폰에 책자가 열려요.');
       if (GM.st.i >= 0) { await new Promise(k => setTimeout(k, 500)); pushPriv(GM.st.i, D(), true); }
     } catch (e) { GM.busy = false; GM.msg = errText(e); draw(); }
@@ -434,6 +437,7 @@
     if (id === 'wj') say.push(...S.last.wj); if (id === 'last') say.push('“' + S.title + '.”');
     if (say.length) h += `<section class="card say"><p class="k">원준의 말</p>${say.map(l => `<p>${esc(l)}</p>`).join('')}</section>`;
     h += `<section class="card now"><p class="k">할 일</p><p class="do">${esc(g.do || '')}</p>${extra.map(x => `<p class="do hi">${esc(x)}</p>`).join('')}</section>`;
+    if (id === 'book') h += `<section class="card"><p class="k">원준의 사정</p><p><b>${esc(S.wjbook.creed)}</b></p>${S.wjbook.l.map(l => `<p>${esc(l)}</p>`).join('')}</section>`;
     if (id === 'book') h += chips('책자를 연 사람', r => Object.values(GM.players).some(p => p.uid === cast()[r] && p.opened));
     if (id === 'claim' || id === 'claimed') { const c = room.claims || {}; h += `<section class="card"><p class="k">맡은 질문</p><ol class="cl">${S.letter.q.map((q, k) => { const x = c[k + 1]; return `<li><span>${esc(q)}</span><b>${k === 7 ? '원준' : x && x.r ? esc(nm(x.r)) + (x.t ? ' ✓' : ' …') : '아직'}</b></li>`; }).join('')}</ol></section>`; }
     if (id === 'calls') h += `<section class="card"><p class="k">부르는 순서</p>${S.calls.map(([r, l, t]) => { const dn = st.called.includes(r), on = GM.calling === r; return `<div class="call ${dn ? 'dn' : ''} ${on ? 'on' : ''}"><button class="call-h" data-act="gm-call" data-v="${r}">${av(r)}<b>${esc(nm(r))}</b><span>${dn ? '다녀갔어요' : on ? '이야기 중' : cast()[r] ? '부르기' : '빈 자리'}</span></button>${on ? `<div class="call-b">${t && /흉내/.test(t) ? `<p class="mute">${esc(t)}</p>` : ''}<p class="line">${esc(l)}</p>${t && !/흉내/.test(t) ? `<p class="mute">${esc(t)}</p>` : ''}<button class="btn pri big" data-act="gm-back" data-v="${r}">돌려보내기</button></div>` : ''}</div>`; }).join('')}</section>`;
@@ -459,7 +463,7 @@
   function vSecret(i) {
     if (!GM.peek) return `<section class="card"><p class="do">누가 무엇을 했는지 보는 곳이에요. 첫째 날에는 원준 님도 등장인물이니, 쓰러진 다음에 열어 보는 게 재미있어요.</p><button class="btn big" data-act="gm-peek">그래도 보기</button></section>`;
     const d = D(), S = GM.scen, L = [], K = X().sec, no = '없음', N = a => a.map(nm).join(', ') || no;
-    if (i > IX.n1b) L.push([K[0], X().st[d.state]], [K[1], d.n1.v.map(nm).join(' → ') || no], [K[2], d.n1.first ? nm(d.n1.first) : no], [K[3], d.n1.caller ? nm(d.n1.caller) : no], [K[4], N(d.n1.passed)], [K[5], N(d.n1.gone)]);
+    if (i > IX.n1b) L.push([K[0], X().st[d.state]], [K[1], d.n1.v.map(nm).join(' → ') || no], [K[2], d.n1.first ? nm(d.n1.first) : no], [K[3], d.n1.caller ? nm(d.n1.caller) : no], [K[4], N(d.n1.passed)], [K[5], N(d.n1.gone)], [K[11], d.yes.map(p => `${nm(p)} → ${nm(S.map.pair[p])}`).join(', ') || no]);
     if (i > IX.lock) L.push([K[6], d.locked ? nm(d.locked) + (d.call ? ` → ${nm(d.call)}` : '') : no]);
     if (i > IX.n2b) L.push([K[7], N(d.n2.burned)], [K[8], N(d.n2.open)]);
     if (i > IX.say) L.push([K[9], N(d.end.tell)], [K[10], S.end[d.end.type].t]);

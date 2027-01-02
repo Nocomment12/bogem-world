@@ -13,10 +13,10 @@
   EB.vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
   EB.josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28) ? a : b; };
   // {n}을, {n}이, {n}은, {n}야 처럼 이름 뒤 조사를 받침에 맞춰 넣기
-  EB.fill = (t, o) => String(t || '').replace(/\{(\w+)\}(이었|을|이|은|과|야|의)?/g, (_, k, j) => {
+  EB.fill = (t, o) => String(t || '').replace(/\{(\w+)\}(이었|이다|으로|을|이|은|과|야|의)?/g, (_, k, j) => {
     const w = o[k]; if (w == null) return ''; if (!j) return w;
     const h = EB.josa(w, 1, 0) === 1;
-    return w + ({ '이었': h ? '이었' : '였', '을': h ? '을' : '를', '이': h ? '이' : '가', '은': h ? '은' : '는', '과': h ? '과' : '와', '야': h ? '아' : '야', '의': '의' }[j]);
+    return w + ({ '이었': h ? '이었' : '였', '이다': h ? '이다' : '다', '으로': h && (String(w).charCodeAt(String(w).length - 1) - 0xac00) % 28 !== 8 ? '으로' : '로', '을': h ? '을' : '를', '이': h ? '이' : '가', '은': h ? '은' : '는', '과': h ? '과' : '와', '야': h ? '아' : '야', '의': '의' }[j]);
   });
   EB.list = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + EB.josa(a[a.length - 2], '과 ', '와 ') + a[a.length - 1];
   EB.fmt = ms => { const s = Math.ceil(ms / 1000), m = Math.floor(s / 60); return String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
